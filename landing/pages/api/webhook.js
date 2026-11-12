@@ -14,6 +14,10 @@ export const config = {
   },
 };
 
+// How long a checkout session stays linked to its key: long enough to outlast
+// Stripe's retry window and to keep the success-page link working for a month.
+const SESSION_TTL_SECONDS = 86400 * 30;
+
 function generateLicenseKey() {
   const segments = [];
   for (let i = 0; i < 4; i += 1) {
@@ -89,6 +93,14 @@ export default async function handler(req, res) {
 
   if (event.type === 'checkout.session.completed') {
     const session = event.data.object;
+
+    // The Stripe account is shared with other products, and this endpoint is
+    // sent every checkout.session.completed on it. Only sessions created by
+    // create-checkout.js (which tags them) earn a StreamSalvage license.
+    if (session.metadata?.product !== 'StreamSalvage') {
+      return res.status(200).json({ received: true });
+    }
+
     const customerEmail = session.customer_details?.email;
     const customerName = session.customer_details?.name;
     const sessionId = session.id;
@@ -98,31 +110,40 @@ export default async function handler(req, res) {
       return res.status(200).json({ received: true });
     }
 
-    const existing = await redis.get(`session:${sessionId}`);
-    if (existing) {
+    // Stripe redelivers events, and we ask it to (see the 500 below), so every
+    // step here must be safe to repeat: one key per session, one email per key.
+    if (await redis.get(`emailed:${sessionId}`)) {
       console.log('Duplicate webhook, skipping:', sessionId);
       return res.status(200).json({ received: true });
     }
 
-    const licenseKey = generateLicenseKey();
-    await redis.set(
-      `license:${licenseKey}`,
-      JSON.stringify({
-        email: customerEmail,
-        sessionId,
-        createdAt: new Date().toISOString(),
-        activationCount: 0,
-      }),
-    );
-
-    await redis.set(`session:${sessionId}`, licenseKey, { ex: 86400 * 30 });
+    let licenseKey = await redis.get(`session:${sessionId}`);
+    if (!licenseKey) {
+      licenseKey = generateLicenseKey();
+      await redis.set(
+        `license:${licenseKey}`,
+        JSON.stringify({
+          email: customerEmail,
+          sessionId,
+          createdAt: new Date().toISOString(),
+          activationCount: 0,
+        }),
+      );
+      await redis.set(`session:${sessionId}`, licenseKey, { ex: SESSION_TTL_SECONDS });
+    }
 
     try {
       await sendLicenseEmail(customerEmail, licenseKey, customerName);
-      console.log('License email sent to:', customerEmail);
     } catch (emailError) {
-      console.error('Email failed:', emailError);
+      // The buyer has paid but has no key in their inbox. Failing the webhook
+      // makes Stripe retry (for up to three days), and the retry re-sends this
+      // same key. The success page can also show it in the meantime.
+      console.error('License email failed, asking Stripe to retry:', sessionId, emailError);
+      return res.status(500).json({ error: 'License email failed' });
     }
+
+    await redis.set(`emailed:${sessionId}`, '1', { ex: SESSION_TTL_SECONDS });
+    console.log('License email sent to:', customerEmail);
   }
 
   return res.status(200).json({ received: true });

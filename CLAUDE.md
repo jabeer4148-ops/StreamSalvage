@@ -45,6 +45,7 @@ src-tauri/tauri.conf.json App config (780×620 fixed window, ffmpeg sidecar)
 ### Key notes
 
 - Payments: Stripe Checkout from the landing site (`landing/pages/api/create-checkout.js`). The Stripe webhook (`api/webhook.js`) generates a `SS-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX` key, stores it in Upstash Redis and emails it via Brevo. The app validates keys against `api/validate-license.js`. No payment secrets are compiled into the app; `STREAMSALVAGE_LICENSE_API_URL` (build time) can override the endpoint. Debug builds without it accept any `TEST-` key.
+- The Stripe account is shared with other products, and the webhook is sent every `checkout.session.completed` on it. It only issues a key when `session.metadata.product === 'StreamSalvage'` (set in `create-checkout.js`) — do not remove that check. If the Brevo email fails the webhook returns 500 so Stripe retries, and the retry re-sends the same key (`session:{id}` → key, `emailed:{id}` marks it sent). The success page also shows the key via `api/session-license.js`. Landing tests: `npm test` in `landing/`.
 - Repairs are written to the private work folder (`app_local_data_dir()/work/{stem}_recovered.mp4`), never next to the broken file. On success FFmpeg also cuts `{stem}_recovered_preview.mp4` (`-t 30 -c copy`); that clip is the free preview. The full file only reaches the user via `save_repaired_file` after license validation. This is the paywall — do not reintroduce writing next to the input.
 - Progress bar during repair is simulated (90% over 3 s); jumps to 100% on success.
 
