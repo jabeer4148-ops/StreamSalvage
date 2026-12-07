@@ -616,5 +616,8 @@
       }
     }
   </script>
+  <!-- First-party funnel counter. Vercel serves this file statically, so the tag
+       cannot be injected by pages/[[...path]].js as it is for the other pages. -->
+  <script defer src="/t.js"></script>
 </body>
 </html>

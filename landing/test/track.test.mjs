@@ -1,5 +1,6 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { installFakeNetwork, fakeResponse } from './helpers.mjs';
 
 const { default: handler } = await import('../pages/api/track.js');
@@ -160,4 +161,12 @@ test('a flood of events stops being recorded, then counting resumes the next day
   await track({ event: 'buy_click', path: '/' });
 
   assert.equal(net.stats()['e:buy_click'], 1);
+});
+
+test('the index pages Vercel serves statically carry the tracking script themselves', () => {
+  for (const file of ['../public/index.html', '../public/guides/index.html']) {
+    const html = fs.readFileSync(new URL(file, import.meta.url), 'utf8');
+    assert.equal(html.split('<script defer src="/t.js"></script>').length - 1, 1, file);
+    assert.equal(injectTrackingScript(html), html, `${file} must not get a second tag`);
+  }
 });
