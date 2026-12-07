@@ -12,6 +12,7 @@ process.env.BREVO_API_KEY = 'dummy';
 export function installFakeNetwork() {
   const net = {
     store: new Map(),
+    hashes: new Map(),
     redisCommands: [],
     emails: [],
     brevoFailing: false,
@@ -27,14 +28,27 @@ export function installFakeNetwork() {
         net.store.set(key, String(value));
         return 'OK';
       }
+      case 'hincrby': {
+        const hash = net.hashes.get(key) ?? new Map();
+        net.hashes.set(key, hash);
+        const next = (hash.get(value) ?? 0) + Number(options[0]);
+        hash.set(value, next);
+        return next;
+      }
+      case 'hgetall':
+        return [...(net.hashes.get(key) ?? new Map())].flatMap(([f, v]) => [f, String(v)]);
+      case 'expire':
+        return 1;
       default:
         throw new Error(`Fake Redis does not implement ${command}`);
     }
   }
 
   // The Upstash client asks for base64-encoded string results.
-  const encode = (result) =>
-    typeof result === 'string' ? Buffer.from(result).toString('base64') : result;
+  const encode = (result) => {
+    if (Array.isArray(result)) return result.map(encode);
+    return typeof result === 'string' ? Buffer.from(result).toString('base64') : result;
+  };
 
   globalThis.fetch = async (url, init) => {
     const body = JSON.parse(init.body);
@@ -55,6 +69,10 @@ export function installFakeNetwork() {
     }
     throw new Error(`Unexpected outbound request to ${url}`);
   };
+
+  // Counters recorded for a day, as a plain object: { 'e:pageview': 2, ... }.
+  net.stats = (day = new Date().toISOString().slice(0, 10)) =>
+    Object.fromEntries(net.hashes.get(`stats:${day}`) ?? []);
 
   return net;
 }

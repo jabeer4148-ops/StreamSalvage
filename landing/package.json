@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test \"test/**/*.test.mjs\""
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "stats": "node scripts/stats.mjs"
   },
   "dependencies": {
     "@upstash/redis": "^1.35.3",

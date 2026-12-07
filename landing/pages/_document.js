@@ -7,6 +7,8 @@ export default function Document() {
       <body>
         <Main />
         <NextScript />
+        {/* First-party page counter; static pages get it via [[...path]].js. */}
+        <script defer src="/t.js" />
       </body>
     </Html>
   );

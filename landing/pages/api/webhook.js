@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import Stripe from 'stripe';
 import { Redis } from '@upstash/redis';
+import { recordEventSafely } from '../../lib/stats.js';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const redis = new Redis({
@@ -130,6 +131,8 @@ export default async function handler(req, res) {
         }),
       );
       await redis.set(`session:${sessionId}`, licenseKey, { ex: SESSION_TTL_SECONDS });
+      // Counted here, where the key is first issued, so retries do not double count.
+      await recordEventSafely({ event: 'purchase' });
     }
 
     try {

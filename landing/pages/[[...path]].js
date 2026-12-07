@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { injectTrackingScript } from '../lib/stats.js';
 
 // CONTENT_VERSION: bump this whenever files in public/ change, so Vercel's
 // build cache re-traces the public/ directory into the serverless bundle.
@@ -65,7 +66,7 @@ export async function getServerSideProps({ params, res }) {
 
   const html = fs.readFileSync(htmlPath, 'utf8').replace(/\0+$/g, '');
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.end(html);
+  res.end(injectTrackingScript(html));
 
   return { props: {} };
 }

@@ -118,3 +118,22 @@ test('a redelivered event after a successful email sends nothing more', async ()
   assert.deepEqual(storedLicenseKeys(), [issuedKey]);
   assert.equal(net.emails.length, 1);
 });
+
+test('a purchase is counted once, however many times Stripe delivers it', async () => {
+  await deliver(streamSalvageSession());
+  await deliver(streamSalvageSession());
+
+  assert.equal(net.stats()['e:purchase'], 1);
+});
+
+test("another product's checkout is not counted as a purchase", async () => {
+  await deliver({
+    id: 'cs_test_other_product',
+    object: 'checkout.session',
+    mode: 'subscription',
+    metadata: { plan: 'growth' },
+    customer_details: { email: 'someone@example.com', name: 'Someone' },
+  });
+
+  assert.deepEqual(net.stats(), {});
+});
