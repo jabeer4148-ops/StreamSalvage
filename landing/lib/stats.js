@@ -12,7 +12,7 @@ import { Redis } from '@upstash/redis';
 // What the page script may report.
 export const CLIENT_EVENTS = ['visit', 'download_click', 'buy_click'];
 // Recorded by our own API routes only, so a visitor cannot fake them.
-export const SERVER_EVENTS = ['checkout_created', 'purchase'];
+export const SERVER_EVENTS = ['checkout_created', 'purchase', 'email_link'];
 // Funnel order, for reports.
 export const FUNNEL = ['visit', 'download_click', 'buy_click', 'checkout_created', 'purchase'];
 

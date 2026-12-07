@@ -56,6 +56,7 @@ const recorded = perDay.filter((d) => Object.keys(d.counters).length > 0);
 console.log(`StreamSalvage funnel, last ${days} days (${recorded.length} with data)`);
 
 section('Funnel', FUNNEL.map((event) => [LABELS[event], totals[`e:${event}`] || 0]));
+section('Outside the funnel', [['Emailed themselves the download link', totals['e:email_link'] || 0]]);
 section('Visits by landing page', breakdown('p', 'visit'));
 section('Download clicks by page', breakdown('p', 'download_click'));
 section('Buy clicks by page', breakdown('p', 'buy_click'));

@@ -246,6 +246,76 @@
       font-size: 0.94rem;
     }
 
+    /* Shown only to visitors who are not on Windows (see the script below). */
+    .email-link {
+      max-width: 480px;
+      margin-top: 26px;
+      padding-top: 22px;
+      border-top: 1px solid var(--neutral-200);
+    }
+
+    .email-link[hidden],
+    .email-link-row[hidden] {
+      display: none;
+    }
+
+    .email-link label {
+      display: block;
+      color: var(--neutral-700);
+    }
+
+    .email-link-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .email-link input[type="email"] {
+      flex: 1 1 210px;
+      min-width: 0;
+      padding: 14px;
+      border: 1px solid var(--neutral-200);
+      border-radius: 12px;
+      background: var(--white);
+      color: var(--neutral-900);
+      font: inherit;
+    }
+
+    .email-link input[type="email"]:focus-visible {
+      outline: 3px solid rgba(29, 158, 117, 0.28);
+      outline-offset: 2px;
+    }
+
+    .email-link .cta {
+      margin-top: 0;
+      padding: 14px 18px;
+    }
+
+    .email-link .cta:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+
+    /* A field people never see; only bots fill it in. */
+    .email-link-trap {
+      position: absolute;
+      left: -9999px;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+
+    .email-link-note {
+      margin-top: 10px;
+      color: var(--neutral-500);
+      font-size: 0.88rem;
+    }
+
+    .email-link-note.error {
+      color: var(--danger);
+    }
+
     section:not(.hero) {
       padding: 62px 0;
     }
@@ -460,6 +530,15 @@
           <button class="cta secondary" type="button" onclick="handleBuyClick(event)">Buy StreamSalvage - $29</button>
         </div>
         <p class="trust">Local processing · your files never leave your PC · $29 to export</p>
+        <form class="email-link" id="email-link" hidden novalidate>
+          <label for="email-link-address">Not at your Windows PC right now? Email yourself the download link.</label>
+          <div class="email-link-row">
+            <input id="email-link-address" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required>
+            <input class="email-link-trap" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <button class="cta" type="submit">Email me the link</button>
+          </div>
+          <p class="email-link-note" id="email-link-note" role="status">One email with the link. No newsletter, and we don't keep your address.</p>
+        </form>
       </div>
     </section>
 
@@ -615,6 +694,54 @@
         btn.disabled = false;
       }
     }
+
+    // StreamSalvage only runs on Windows. A visitor on a phone or a Mac cannot
+    // use the download button, so offer to email them the link instead.
+    (function () {
+      var form = document.getElementById('email-link');
+      if (!form || /Windows/.test(navigator.userAgent)) return;
+      form.hidden = false;
+
+      var note = document.getElementById('email-link-note');
+      var button = form.querySelector('button');
+
+      function show(message, isError) {
+        note.textContent = message;
+        note.className = isError ? 'email-link-note error' : 'email-link-note';
+      }
+
+      form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        var email = form.elements.email.value.trim();
+        if (!email) {
+          show('Enter your email address.', true);
+          return;
+        }
+
+        button.disabled = true;
+        show('Sending...', false);
+
+        var problem = 'Could not send right now. Try again.';
+        try {
+          var response = await fetch('/api/email-link', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email, website: form.elements.website.value })
+          });
+          if (response.ok) {
+            form.querySelector('.email-link-row').hidden = true;
+            show("Sent. Open the email on your Windows PC to download StreamSalvage. If you don't see it, check spam.", false);
+            return;
+          }
+          var data = await response.json().catch(function () { return {}; });
+          if (data.error) problem = data.error;
+        } catch (error) {
+          // Network failure: keep the default message.
+        }
+        show(problem, true);
+        button.disabled = false;
+      });
+    })();
   </script>
   <!-- First-party funnel counter. Vercel serves this file statically, so the tag
        cannot be injected by pages/[[...path]].js as it is for the other pages. -->

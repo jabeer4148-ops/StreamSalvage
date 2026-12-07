@@ -28,6 +28,8 @@ export function installFakeNetwork() {
         net.store.set(key, String(value));
         return 'OK';
       }
+      case 'del':
+        return net.store.delete(key) ? 1 : 0;
       case 'hincrby': {
         const hash = net.hashes.get(key) ?? new Map();
         net.hashes.set(key, hash);
