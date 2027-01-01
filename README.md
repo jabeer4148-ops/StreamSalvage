@@ -11,7 +11,7 @@ Built with Tauri 2 + React + TypeScript. FFmpeg bundled as a sidecar binary.
 3. StreamSalvage runs FFmpeg to recover the file
 4. Preview the result, then save to a destination of your choice
 
-**What it repairs:** MP4 recordings with H.264 video and AAC sound. If a crash left the file without an index, a short reference clip is needed. HEVC and AV1 are not supported yet.
+**What it repairs:** MP4 and MOV recordings with H.264, HEVC or AV1 video and AAC sound, or PCM sound with H.264 or HEVC. If a crash left the file without an index, a short reference clip is needed. Opus and ALAC sound are not supported yet.
 
 ## Dev setup
 

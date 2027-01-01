@@ -2,7 +2,7 @@
 # -CheckOnly skips signing and only checks the signed file.
 param([switch]$CheckOnly)
 
-$name = "StreamSalvage_1.0.2_x64-setup.exe"
+$name = "StreamSalvage_1.0.3_x64-setup.exe"
 $nsis = "C:\my_repo\StreamSalvage\src-tauri\target\release\bundle\nsis"
 $out = "$nsis\signed"
 $signed = "$out\$name"
