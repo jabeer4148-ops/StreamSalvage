@@ -17,8 +17,21 @@ test('every guide that offers the app says which recordings it can rebuild', () 
   assert.deepEqual(silent, []);
 });
 
+test('no page still says HEVC or AV1 cannot be rebuilt', () => {
+  const stale = ['index.html', ...guides.map((slug) => `guides/${slug}.html`)].filter((page) =>
+    /(HEVC|AV1)[^.<"]*(not supported|cannot rebuild)/.test(read(page)),
+  );
+  assert.deepEqual(stale, []);
+});
+
 test('the home page says which recordings can be rebuilt', () => {
-  assert.match(read('index.html'), /H\.264 video and AAC sound/);
+  assert.match(read('index.html'), /H\.264, HEVC \(H\.265\) or AV1 video and AAC sound/);
+});
+
+test('the home page names the version it offers for download', () => {
+  const page = read('index.html');
+  const [, version] = page.match(/"softwareVersion": "([^"]+)"/);
+  assert.ok(page.includes(`/releases/download/v${version}/StreamSalvage_${version}_x64-setup.exe`));
 });
 
 test('every guide is in the sitemap and the guide index', () => {

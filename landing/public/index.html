@@ -44,7 +44,7 @@
         "description": "One-time purchase, no subscription"
       }
     },
-    "softwareVersion": "1.0.2",
+    "softwareVersion": "1.0.3",
     "downloadUrl": "https://www.streamsalvage.com/#download",
     "author": {
       "@type": "Person",
@@ -71,7 +71,7 @@
         "name": "Will this work on my file?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "StreamSalvage is designed for interrupted OBS MP4 recordings with H.264 video and AAC sound, which is what OBS records by default. HEVC (H.265) and AV1 are not supported yet. Recovery is not guaranteed. Missing video data, disk damage, or incompatible settings can prevent a repair. Check the free preview before buying."
+          "text": "StreamSalvage is designed for interrupted OBS MP4 and MOV recordings with H.264, HEVC (H.265) or AV1 video and AAC sound. Uncompressed (PCM) sound works with H.264 and HEVC. Opus and ALAC sound are not supported yet. Recovery is not guaranteed. Missing video data, disk damage, or incompatible settings can prevent a repair. Check the free preview before buying."
         }
       },
       {
@@ -95,7 +95,7 @@
         "name": "Does this work for non-OBS recordings?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Sometimes. Other H.264 and AAC recordings may be repairable with a matching reference clip, but only PC recordings have been tested. Many phones, drones, and cameras record HEVC or other formats that are not supported yet."
+          "text": "Sometimes. Other H.264 and HEVC recordings with AAC sound may be repairable with a matching reference clip, but only PC recordings have been tested. Many phones, drones, and cameras add extra data tracks that can prevent a repair."
         }
       }
     ]
@@ -526,7 +526,7 @@
         <h1 id="hero-title">Repair your corrupted OBS MP4 recording</h1>
         <p class="sub">OBS crashed and your recording won't play? Try local MP4 repair on Windows with a matching reference clip. Preview the result before you pay.</p>
         <div class="hero-actions">
-          <a class="cta" id="download" href="https://github.com/jabeer4148-ops/StreamSalvage/releases/download/v1.0.2/StreamSalvage_1.0.2_x64-setup.exe" download>Download for Windows</a>
+          <a class="cta" id="download" href="https://github.com/jabeer4148-ops/StreamSalvage/releases/download/v1.0.3/StreamSalvage_1.0.3_x64-setup.exe" download>Download for Windows</a>
           <button class="cta secondary" type="button" onclick="handleBuyClick(event)">Buy StreamSalvage - $29</button>
         </div>
         <p class="trust">Local processing · your files never leave your PC · $29 to export</p>
@@ -637,7 +637,7 @@
           </details>
           <details>
             <summary>Will this work on my file?</summary>
-            <p>StreamSalvage is designed for interrupted OBS MP4 recordings with H.264 video and AAC sound, which is what OBS records by default. HEVC (H.265) and AV1 are not supported yet. Recovery is not guaranteed. Missing video data, disk damage, or incompatible settings can prevent a repair. Check the free preview before buying.</p>
+            <p>StreamSalvage is designed for interrupted OBS MP4 and MOV recordings with H.264, HEVC (H.265) or AV1 video and AAC sound. Uncompressed (PCM) sound works with H.264 and HEVC. Opus and ALAC sound are not supported yet. Recovery is not guaranteed. Missing video data, disk damage, or incompatible settings can prevent a repair. Check the free preview before buying.</p>
           </details>
           <details>
             <summary>Is my video uploaded anywhere?</summary>
@@ -649,7 +649,7 @@
           </details>
           <details>
             <summary>Does this work for non-OBS recordings?</summary>
-            <p>Sometimes. Other H.264 and AAC recordings may be repairable with a matching reference clip, but only PC recordings have been tested. Many phones, drones, and cameras record HEVC or other formats that are not supported yet.</p>
+            <p>Sometimes. Other H.264 and HEVC recordings with AAC sound may be repairable with a matching reference clip, but only PC recordings have been tested. Many phones, drones, and cameras add extra data tracks that can prevent a repair.</p>
           </details>
         </div>
       </div>
