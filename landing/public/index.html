@@ -108,6 +108,19 @@
     ]
   }
   </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    "name": "OBS Crashed and the MP4 Won't Play? How to Repair It",
+    "description": "A real OBS recording, stopped mid-recording, is repaired with StreamSalvage and a 10-second reference clip, then played in the free preview.",
+    "thumbnailUrl": "https://www.streamsalvage.com/obs-crash-demo.jpg",
+    "uploadDate": "2027-01-01T07:44:11-08:00",
+    "duration": "PT53S",
+    "embedUrl": "https://www.youtube.com/embed/TUb5yrPieyA"
+  }
+  </script>
+
   <style>
     :root {
       --primary: #1D9E75;
@@ -526,6 +539,15 @@
         font-size: 0.9rem;
       }
     }
+
+    .demo-video { display: block; position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--neutral-200); border-radius: 8px; background: var(--neutral-100); }
+    .demo-video img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .demo-video span { position: absolute; right: 14%; top: 32%; transform: translateY(-50%); padding: 13px 20px; border-radius: 12px; background: var(--primary); color: var(--white); font-weight: 500; white-space: nowrap; box-shadow: 0 8px 28px rgba(18, 25, 23, 0.45); }
+    .demo-video:hover span { background: #17835f; }
+    @media (max-width: 560px) { .demo-video span { top: 18%; padding: 8px 14px; font-size: 0.9rem; } }
+    .demo-video:focus-visible { outline: 3px solid rgba(29, 158, 117, 0.5); outline-offset: 3px; }
+    .demo { margin-top: 24px; }
+    .demo-note { margin-top: 10px; color: var(--neutral-500); font-size: 0.88rem; }
   </style>
 </head>
 <body>
@@ -595,6 +617,13 @@
             <h3>Preview the repair free</h3>
             <p>See the result first, then pay $29 to export the full repaired file only when it works. If the file turns out to be mostly empty, the app says so before you buy.</p>
           </article>
+        </div>
+        <div class="demo">
+          <a class="demo-video" data-video="TUb5yrPieyA" href="https://youtu.be/TUb5yrPieyA">
+            <img src="/obs-crash-demo.jpg" width="1280" height="720" loading="lazy" alt="Media Player says it can't open an MP4 from a crashed OBS recording, error 0xC00D36C4">
+            <span>&#9654;&#xFE0E; Watch the demo (53 seconds)</span>
+          </a>
+          <p class="demo-note">A real OBS recording, stopped mid-recording and repaired with StreamSalvage 1.0.4. The video loads from YouTube when you press play.</p>
         </div>
       </div>
     </section>
@@ -780,5 +809,6 @@
   <!-- First-party funnel counter. Vercel serves this file statically, so the tag
        cannot be injected by pages/[[...path]].js as it is for the other pages. -->
   <script defer src="/t.js"></script>
+  <script defer src="/demo-video.js"></script>
 </body>
 </html>

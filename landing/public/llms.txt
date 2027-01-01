@@ -30,3 +30,7 @@
 - [How to choose a reference file](https://www.streamsalvage.com/guides/repair-mp4-with-reference-file)
 - [untrunc, the free open-source tool, compared](https://www.streamsalvage.com/guides/untrunc-alternative)
 - [All guides](https://www.streamsalvage.com/guides)
+
+## Video
+
+- [Demo, 53 seconds](https://youtu.be/TUb5yrPieyA): a real OBS recording, stopped mid-recording, repaired with StreamSalvage 1.0.4
