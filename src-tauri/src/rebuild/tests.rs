@@ -52,13 +52,18 @@ fn crash(healthy: &Path, keep: f64) -> PathBuf {
     path
 }
 
-/// One line per packet of one stream: dts, pts, duration, size, checksum.
+/// One line per packet of one stream: dts, pts, duration, size, checksum, and
+/// "F=0x0" when the packet is not a key frame. FFmpeg's hint that nothing
+/// refers to a picture (0x10) is left out, as players do not need it.
 fn packets(file: &Path, stream: &str) -> Vec<String> {
     let map = format!("0:{stream}");
-    run(&["-i", file.to_str().unwrap(), "-map", &map, "-c", "copy", "-f", "framemd5", "-"])
+    run(&["-i", file.to_str().unwrap(), "-map", &map, "-c", "copy", "-f", "framecrc", "-"])
         .lines()
         .filter(|l| !l.starts_with('#'))
-        .map(|l| l.replace(' ', ""))
+        .map(|l| {
+            let line = l.replace(' ', "").replace("F=0x10", "F=0x0");
+            line.split(',').enumerate().filter(|(i, f)| *i < 6 || f.starts_with("F=")).map(|(_, f)| f).collect::<Vec<_>>().join(",")
+        })
         .collect()
 }
 
@@ -81,7 +86,7 @@ fn assert_same(got: &[String], want: &[String], stream: &str) {
     }
 }
 
-fn concat(parts: &[&[&'static str]]) -> Vec<&'static str> {
+fn concat<'a>(parts: &[&[&'a str]]) -> Vec<&'a str> {
     parts.concat()
 }
 
@@ -179,12 +184,11 @@ fn skips_a_damaged_stretch_and_keeps_sound_in_step() {
 fn refuses_a_reference_in_a_codec_it_cannot_rebuild() {
     let dir = TempDir::new().unwrap();
     let healthy = record(&dir, "healthy.mp4", 3, VIDEO, &[], X264);
-    let hevc = ["-c:v", "libx265", "-x265-params", "log-level=none", "-pix_fmt", "yuv420p"];
-    let reference = record(&dir, "ref.mp4", 1, VIDEO, &[], &hevc);
+    let reference = record(&dir, "ref.mp4", 1, VIDEO, &[], &["-c:v", "mpeg4"]);
 
     let error = rebuild_index(&crash(&healthy, 1.0), &reference, &dir.path().join("out.mp4")).unwrap_err();
 
-    assert!(error.contains("H.264"), "{error}");
+    assert!(error.contains("H.264, HEVC and AV1"), "{error}");
 }
 
 #[test]
@@ -207,7 +211,7 @@ fn spots_a_reference_recorded_at_another_resolution() {
     let output = dir.path().join("out.mp4");
 
     let result = rebuild_index(&crash(&healthy, 1.0), &reference, &output)
-        .and_then(|_| check_decodes(&ffmpeg(), &output));
+        .and_then(|report| check_decodes(&ffmpeg(), &output, report.seconds));
 
     assert!(result.is_err());
 }
@@ -217,9 +221,9 @@ fn a_good_repair_passes_the_decode_check() {
     let dir = TempDir::new().unwrap();
     let healthy = record(&dir, "healthy.mp4", 3, VIDEO, &[], X264);
     let output = dir.path().join("out.mp4");
-    rebuild_index(&crash(&healthy, 0.7), &healthy, &output).unwrap();
+    let report = rebuild_index(&crash(&healthy, 0.7), &healthy, &output).unwrap();
 
-    assert_eq!(check_decodes(&ffmpeg(), &output), Ok(()));
+    assert_eq!(check_decodes(&ffmpeg(), &output, report.seconds), Ok(()));
 }
 
 #[test]
@@ -239,4 +243,229 @@ fn reads_a_large_file_header_whose_size_was_never_filled_in() {
     rebuild_index(&broken, &healthy, &output).unwrap();
 
     assert_same(&packets(&output, "v:0"), &packets(&healthy, "v:0"), "v:0");
+}
+
+const PINK: &str = "anoisesrc=c=pink:a=0.3";
+const X265: &[&str] = &["-c:v", "libx265", "-preset", "ultrafast", "-pix_fmt", "yuv420p"];
+const AV1: &[&str] = &["-c:v", "libsvtav1", "-preset", "12", "-g", "30", "-pix_fmt", "yuv420p"];
+
+/// Record, lose the index (keeping `keep` of the media), rebuild, and expect
+/// every surviving packet back exactly.
+fn comes_back(extension: &str, audio: &[&str], codec: &[&str], keep: f64) {
+    let dir = TempDir::new().unwrap();
+    let healthy = record(&dir, &format!("healthy.{extension}"), 6, VIDEO, audio, codec);
+    let reference = record(&dir, &format!("ref.{extension}"), 3, VIDEO, audio, codec);
+    let output = dir.path().join("out.mp4");
+
+    let report = rebuild_index(&crash(&healthy, keep), &reference, &output).unwrap();
+
+    assert_eq!(report.skipped_bytes, 0);
+    assert_eq!(check_decodes(&ffmpeg(), &output, report.seconds), Ok(()));
+    let streams = (0..audio.len()).map(|i| format!("a:{i}")).chain(["v:0".to_string()]);
+    for stream in streams {
+        let (got, want) = (packets(&output, &stream), packets(&healthy, &stream));
+        assert!(got.len() as f64 > want.len() as f64 * (keep - 0.15), "{stream}: {} of {}", got.len(), want.len());
+        if keep == 1.0 {
+            assert_same(&got, &want, &stream);
+        } else {
+            let whole = got.len() - 1;
+            assert_same(&got[..whole], &want[..whole], &stream);
+        }
+    }
+}
+
+#[test]
+fn rebuilds_hevc_with_reordered_frames() {
+    let codec = concat(&[X265, &["-x265-params", "log-level=none:keyint=30:bframes=4"], AAC]);
+    comes_back("mp4", &[PINK, "sine=f=440:b=4"], &codec, 1.0);
+}
+
+#[test]
+fn rebuilds_10_bit_hevc_with_several_slices_cut_off_mid_recording() {
+    let codec = concat(&[
+        &X265[..4],
+        &["-pix_fmt", "yuv420p10le", "-tag:v", "hvc1", "-x265-params", "log-level=none:keyint=30:slices=4"],
+        AAC,
+    ]);
+    comes_back("mp4", &[PINK], &codec, 0.6);
+}
+
+#[test]
+fn rebuilds_av1() {
+    comes_back("mp4", &[PINK, "sine=f=440:b=4"], &concat(&[AV1, AAC]), 1.0);
+}
+
+#[test]
+fn rebuilds_av1_cut_off_mid_recording() {
+    comes_back("mp4", &[PINK], &concat(&[AV1, AAC]), 0.6);
+}
+
+#[test]
+fn rebuilds_uncompressed_sound() {
+    let codec = concat(&[X264, &["-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2"]]);
+    comes_back("mov", &[PINK], &codec, 1.0);
+}
+
+#[test]
+fn rebuilds_two_uncompressed_tracks_cut_off_mid_recording() {
+    let codec = concat(&[X264, &["-c:a", "pcm_s24le", "-ar", "48000", "-ac", "2"]]);
+    comes_back("mov", &[PINK, "sine=f=440:b=4:r=48000"], &codec, 0.6);
+}
+
+/// A recording whose camera also writes a track this module knows nothing of.
+fn record_with_notes(dir: &TempDir, name: &str, seconds: u32) -> PathBuf {
+    let notes = dir.path().join(format!("{name}.srt"));
+    let text: String = (0..seconds * 2)
+        .map(|i| {
+            let at = |half: u32| format!("00:00:{:02},{}00", half / 2, half % 2 * 5);
+            let words: String = (0..40 + i * 37 % 300).map(|w| format!("{} ", (w * 7919 + i * 104_729) % 99_991)).collect();
+            format!("{}\n{} --> {}\n{words}\n\n", i + 1, at(i), at(i + 1))
+        })
+        .collect();
+    std::fs::write(&notes, text).unwrap();
+    let (path, length) = (dir.path().join(name), seconds.to_string());
+    let mut args = vec!["-f", "lavfi", "-t", &length, "-i", VIDEO, "-f", "lavfi", "-t", &length, "-i", PINK];
+    args.extend(["-i", notes.to_str().unwrap(), "-map", "0", "-map", "1", "-map", "2", "-c:s", "mov_text"]);
+    args.extend(concat(&[X264, AAC]));
+    args.push(path.to_str().unwrap());
+    run(&args);
+    path
+}
+
+#[test]
+fn steps_over_a_data_track_without_losing_frames() {
+    let dir = TempDir::new().unwrap();
+    let healthy = record_with_notes(&dir, "healthy.mp4", 6);
+    let reference = record_with_notes(&dir, "ref.mp4", 3);
+    let output = dir.path().join("out.mp4");
+
+    rebuild_index(&crash(&healthy, 1.0), &reference, &output).unwrap();
+
+    for stream in ["v:0", "a:0"] {
+        assert_same(&packets(&output, stream), &packets(&healthy, stream), stream);
+    }
+}
+
+#[test]
+fn ignores_empty_space_after_the_recording() {
+    let dir = TempDir::new().unwrap();
+    let healthy = record(&dir, "healthy.mp4", 4, VIDEO, &[PINK], &concat(&[X264, AAC]));
+    let broken = crash(&healthy, 1.0);
+    let mut data = std::fs::read(&broken).unwrap();
+    data.resize(data.len() * 4 + 3_000_000, 0);
+    std::fs::write(&broken, data).unwrap();
+    let output = dir.path().join("out.mp4");
+
+    let report = rebuild_index(&broken, &healthy, &output).unwrap();
+
+    assert_eq!(report.skipped_bytes, 0);
+    assert_same(&packets(&output, "v:0"), &packets(&healthy, "v:0"), "v:0");
+}
+
+/// Repair a 6-second recording after `damage` has been done to its media.
+fn repair_damaged(codec: &[&str], damage: impl Fn(&mut [u8])) -> Report {
+    let dir = TempDir::new().unwrap();
+    let healthy = record(&dir, "healthy.mp4", 6, VIDEO, &[PINK], &concat(&[codec, AAC]));
+    let broken = crash(&healthy, 1.0);
+    let mut data = std::fs::read(&broken).unwrap();
+    let media = data.windows(4).position(|w| w == b"mdat").unwrap() + 4;
+    damage(&mut data[media..]);
+    std::fs::write(&broken, data).unwrap();
+    let output = dir.path().join("out.mp4");
+    let report = rebuild_index(&broken, &healthy, &output).unwrap();
+    assert_eq!(check_decodes(&ffmpeg(), &output, report.seconds), Ok(()));
+    report
+}
+
+#[test]
+fn carries_on_after_a_frame_whose_length_was_damaged() {
+    // The second unit now claims to be 15 MB long, far past the end of the file.
+    let report = repair_damaged(X264, |media| {
+        let first = u32::from_be_bytes(media[..4].try_into().unwrap()) as usize + 4;
+        media[first + 1] = 0xf0;
+    });
+    assert!(report.video_frames >= 150, "{report:?}");
+}
+
+#[test]
+fn repairs_a_recording_damaged_in_many_places() {
+    let report = repair_damaged(X264, |media| {
+        let step = media.len() / 9;
+        (1..9).for_each(|i| media[i * step..i * step + 4096].fill(0));
+    });
+    assert!(report.video_frames > 20, "{report:?}");
+}
+
+#[test]
+fn carries_on_after_damage_in_av1_and_hevc() {
+    let hevc = concat(&[X265, &["-x265-params", "log-level=none:keyint=30"]]);
+    for codec in [AV1, &hevc] {
+        let report = repair_damaged(codec, |media| {
+            let middle = media.len() / 2;
+            media[middle..middle + 9000].fill(0x5a);
+        });
+        assert!((120..180).contains(&report.video_frames), "{codec:?}: {report:?}");
+    }
+}
+
+#[test]
+fn keeps_an_uneven_frame_rate_in_step_with_the_sound() {
+    let dir = TempDir::new().unwrap();
+    // Every second, a third of a second in which the screen did not change.
+    let codec = concat(&[X264, &["-vf", "select='gte(mod(n,30),10)'", "-fps_mode", "vfr"], AAC]);
+    let healthy = record(&dir, "healthy.mp4", 12, VIDEO, &[PINK], &codec);
+    let reference = record(&dir, "ref.mp4", 2, VIDEO, &[PINK], &codec);
+    let output = dir.path().join("out.mp4");
+
+    rebuild_index(&crash(&healthy, 1.0), &reference, &output).unwrap();
+
+    let shown = |file: &Path| -> Vec<f64> {
+        packets(file, "v:0").iter().map(|l| l.split(',').nth(2).unwrap().parse::<f64>().unwrap() / 15360.0).collect()
+    };
+    let (got, want) = (shown(&output), shown(&healthy));
+    assert_eq!(got.len(), want.len());
+    for i in 0..want.len() {
+        let (got, want) = (got[i] - got[0], want[i] - want[0]);
+        assert!((got - want).abs() < 0.1, "frame {i} is shown at {got:.3} s instead of {want:.3} s");
+    }
+}
+
+#[test]
+fn keeps_the_last_whole_frame_before_the_cut() {
+    let dir = TempDir::new().unwrap();
+    // Pictures big enough that the last one cannot pass for a sound frame.
+    let healthy = record(&dir, "healthy.mp4", 3, VIDEO, &[], &concat(&[X264, &["-bf", "0", "-qp", "8"]]));
+    let broken = crash(&healthy, 1.0);
+    let mut data = std::fs::read(&broken).unwrap();
+    data.truncate(data.len() - 20);
+    std::fs::write(&broken, data).unwrap();
+
+    let report = rebuild_index(&broken, &healthy, &dir.path().join("out.mp4")).unwrap();
+
+    assert_eq!((report.video_frames, report.skipped_bytes), (89, 0));
+}
+
+#[test]
+fn does_not_mistake_damage_for_a_wrong_reference() {
+    for codec in [X264, AV1] {
+        let report = repair_damaged(codec, |media| {
+            let step = media.len() / 60;
+            (3..18).for_each(|i| media[i * step + 11] ^= 0xff);
+        });
+        assert!(report.video_frames > 100, "{codec:?}: {report:?}");
+    }
+}
+
+#[test]
+fn spots_an_hevc_reference_recorded_at_another_resolution() {
+    let dir = TempDir::new().unwrap();
+    let codec = concat(&[X265, &["-x265-params", "log-level=none:keyint=30"]]);
+    let healthy = record(&dir, "healthy.mp4", 4, VIDEO, &[], &codec);
+    let reference = record(&dir, "ref.mp4", 2, "testsrc2=s=1280x720:r=30", &[], &codec);
+    let output = dir.path().join("out.mp4");
+
+    let result = rebuild_index(&crash(&healthy, 1.0), &reference, &output)
+        .and_then(|report| check_decodes(&ffmpeg(), &output, report.seconds));
+
+    assert!(result.is_err());
 }

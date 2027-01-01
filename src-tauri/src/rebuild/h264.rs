@@ -1,6 +1,7 @@
 //! Recognises H.264 frames from their headers, using the settings (SPS/PPS)
 //! of a healthy file made by the same encoder.
 use super::bits::Bits;
+use super::video::{unescape, Unit};
 
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -14,24 +15,9 @@ pub struct Config {
     frames_only: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Unit {
-    Slice { first: bool, key: bool, reference: bool, order: u32 },
-    /// Belongs in front of the frame that follows it.
-    Prefix,
-    /// Belongs to the frame before it.
-    Suffix,
-}
-
 impl Config {
     /// From the avcC box of a healthy file.
-    pub fn parse(avcc: &[u8]) -> Result<Config, String> {
-        Self::parse_avcc(avcc).ok_or_else(|| {
-            "The reference file's H.264 settings are of a kind that cannot be rebuilt.".to_string()
-        })
-    }
-
-    fn parse_avcc(avcc: &[u8]) -> Option<Config> {
+    pub fn parse(avcc: &[u8]) -> Option<Config> {
         if avcc.get(4)? & 3 != 3 {
             return None; // every encoder in practice writes 4-byte lengths
         }
@@ -166,19 +152,4 @@ fn skip_scaling_list(bits: &mut Bits, size: usize) -> Option<()> {
         }
     }
     Some(())
-}
-
-/// Drop the 0x03 bytes H.264 inserts after two zero bytes.
-fn unescape(data: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(data.len());
-    let mut zeros = 0;
-    for &byte in data {
-        if zeros >= 2 && byte == 3 {
-            zeros = 0;
-            continue;
-        }
-        zeros = if byte == 0 { zeros + 1 } else { 0 };
-        out.push(byte);
-    }
-    out
 }

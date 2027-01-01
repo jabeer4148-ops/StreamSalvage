@@ -4,21 +4,24 @@
 //! says where each frame starts, and FFmpeg cannot open a file without one. A
 //! short healthy recording made with the same settings supplies the track
 //! descriptions; this module then walks the damaged file from the start,
-//! recognises each H.264 frame and AAC frame, and writes a new index.
+//! recognises each video and sound frame, and writes a new index.
 mod aac;
 mod aac_tables;
+mod av1;
 mod bits;
 mod h264;
+mod hevc;
 mod mp4;
 #[cfg(test)]
 mod tests;
+mod video;
 
-use h264::Unit;
 use mp4::{Movie, Sample, Track};
 use std::fs::File;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::process::Command;
+use video::{Unit, Video};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Report {
@@ -31,26 +34,35 @@ pub struct Report {
 
 const NO_MATCH: &str = "The recording does not match the reference file. Record a new reference \
      clip with exactly the same recording settings (encoder, resolution, frame rate and audio) and \
-     try again.";
+     try again. If the settings were the same, the recording is too badly damaged.";
+const UNSUPPORTED: &str = "This kind of recording is stored in a way that cannot be rebuilt yet.";
+/// A cut-off unit larger than this is a chance match, not a picture.
+const MAX_UNIT: u32 = 16 << 20;
+/// How much of the reference to rehearse on.
+const REHEARSAL: u64 = 64 << 20;
 
 /// Rebuild `broken` into `output` using the settings of `reference`.
 pub fn rebuild_index(broken: &Path, reference: &Path, output: &Path) -> Result<Report, String> {
     let movie = Movie::read(reference)?;
     let format = Format::new(&movie, reference)?;
     let (start, end) = media_range(broken)?;
-    let mut scan = Scan::new(broken, &format, end).map_err(|e| format!("Could not read the recording: {e}"))?;
-    scan.run(start).map_err(|e| format!("Could not read the recording: {e}"))?;
+    let unreadable = |e| format!("Could not read the recording: {e}");
+    let end = without_empty_tail(broken, start, end).map_err(unreadable)?;
+    let mut scan = Scan::new(broken, &format, end).map_err(unreadable)?;
+    scan.run(start).map_err(unreadable)?;
 
-    let recovered = (end - start).saturating_sub(scan.skipped);
-    if scan.frames.is_empty() || recovered < (end - start) / 2 {
+    if scan.frames.is_empty() || scan.unread > (end - start) / 2 {
         return Err(NO_MATCH.into());
+    }
+    if let Some(usual) = format.video.uneven {
+        scan.follow_sound(usual);
     }
     let report = Report {
         video_frames: scan.frames.len(),
         audio_frames: scan.sound.iter().map(Vec::len).sum(),
         seconds: scan.frames.iter().map(|f| f.duration as f64).sum::<f64>()
             / format.video.timescale as f64,
-        skipped_bytes: scan.skipped,
+        skipped_bytes: scan.unread + scan.dropped,
     };
     let written = write(broken, output, &movie, &format, scan);
     if let Err(e) = written {
@@ -60,21 +72,36 @@ pub fn rebuild_index(broken: &Path, reference: &Path, output: &Path) -> Result<R
     Ok(report)
 }
 
-/// Decode the start of a rebuilt file. A reference with the wrong settings can
-/// still produce an index, but the picture then fails to decode.
-pub fn check_decodes(ffmpeg: &Path, file: &Path) -> Result<(), String> {
+/// Decode some of a rebuilt file that lasts `seconds`. A reference with the
+/// wrong settings can still produce an index, but the picture then fails to
+/// decode. Damage also causes errors, but not everywhere, so if the start does
+/// not decode, most of a set of samples from the whole recording must.
+pub fn check_decodes(ffmpeg: &Path, file: &Path, seconds: f64) -> Result<(), String> {
+    const SAMPLES: usize = 8;
+    if decode_errors(ffmpeg, file, 0.0, &["-t", "5"])? <= 3 {
+        return Ok(());
+    }
+    let mut clean = 0;
+    for i in 0..SAMPLES {
+        let from = seconds * i as f64 / SAMPLES as f64;
+        clean += (decode_errors(ffmpeg, file, from, &["-frames:v", "12"])? == 0) as usize;
+    }
+    if clean * 2 > SAMPLES { Ok(()) } else { Err(NO_MATCH.into()) }
+}
+
+/// Lines of complaint when decoding a stretch that starts at the key frame before `from`.
+fn decode_errors(ffmpeg: &Path, file: &Path, from: f64, length: &[&str]) -> Result<usize, String> {
     let result = Command::new(ffmpeg)
-        .args(["-v", "error", "-t", "5", "-i"])
+        .args(["-v", "error", "-noaccurate_seek", "-ss", &format!("{from:.3}"), "-i"])
         .arg(file)
-        .args(["-map", "0:v:0", "-f", "null", "-"])
+        .args(["-map", "0:v:0"])
+        .args(length)
+        .args(["-fps_mode", "passthrough", "-f", "null", "-"])
         .output()
         .map_err(|e| format!("Failed to run FFmpeg: {e}"))?;
-    let problems = String::from_utf8_lossy(&result.stderr).lines().count();
-    if result.status.success() && problems <= 3 {
-        Ok(())
-    } else {
-        Err(NO_MATCH.into())
-    }
+    // The null output rounds time stamps and then complains about its own rounding.
+    let errors = String::from_utf8_lossy(&result.stderr).lines().filter(|l| !l.contains("monotonically")).count();
+    Ok(if result.status.success() { errors } else { usize::MAX })
 }
 
 /// True when the recording was cut short before its index was written.
@@ -96,11 +123,41 @@ fn media_range(broken: &Path) -> Result<(u64, u64), String> {
         .ok_or_else(|| "This file contains no recorded video data, so there is nothing to rebuild.".into())
 }
 
+/// Power cuts leave space that was reserved but never written. Where the
+/// recording ends if more than a little of its end is zeros.
+fn without_empty_tail(broken: &Path, start: u64, end: u64) -> std::io::Result<u64> {
+    let mut source = Source::open(broken)?;
+    let mut at = end;
+    while at > start {
+        let from = at.saturating_sub(Source::BLOCK as u64).max(start);
+        let block = source.at(from, (at - from) as usize)?;
+        if let Some(last) = block.iter().rposition(|&b| b != 0) {
+            let used = from + last as u64 + 1;
+            return Ok(if end - used < 64 << 10 { end } else { used });
+        }
+        at = from;
+    }
+    Ok(start)
+}
+
 struct Format<'a> {
     video: &'a Track,
-    h264: h264::Config,
-    /// Sound tracks in the order the recorder writes them.
-    audio: Vec<(&'a Track, aac::Config)>,
+    units: Video,
+    /// Sound tracks in the order the recorder writes them, with what is needed
+    /// to measure their frames if they are AAC.
+    audio: Vec<(&'a Track, Option<aac::Config>)>,
+    /// Set when the sound is uncompressed.
+    packets: Option<Packets>,
+    /// How far to look past data of other tracks (text, camera motion). Zero if there are none.
+    other_data: u64,
+}
+
+/// Uncompressed sound has no structure to recognise, but recorders write it in
+/// packets of one size, and only so many of them between two pictures.
+#[derive(Debug, Clone, Copy)]
+struct Packets {
+    size: u32,
+    in_a_row: usize,
 }
 
 impl<'a> Format<'a> {
@@ -110,46 +167,111 @@ impl<'a> Format<'a> {
             .iter()
             .find(|t| &t.kind == b"vide")
             .ok_or("The reference file has no video in it.")?;
-        if !matches!(&video.codec, b"avc1" | b"avc3") {
-            return Err("Only H.264 recordings can be rebuilt so far. This reference uses another \
-                 video format, such as HEVC or AV1."
-                .into());
-        }
         if video.sizes.is_empty() || video.ticks == 0 {
             return Err("The reference file has no finished video in it. Record a few seconds and \
                  stop the recording normally."
                 .into());
         }
-        let h264 = h264::Config::parse(&video.settings)?;
+        let mut source = Source::open(reference).map_err(|e| e.to_string())?;
+        let units = Video::parse(video, source.at(video.first_offset, 4096).map_err(|e| e.to_string())?)?;
         let mut audio = Vec::new();
-        for track in movie.tracks.iter().filter(|t| &t.kind == b"soun") {
-            if &track.codec != b"mp4a" {
-                return Err("Only AAC sound can be rebuilt so far. This reference uses another \
-                     audio format."
-                    .into());
-            }
-            audio.push((track, aac::Config::parse(&track.settings)?));
+        for track in movie.tracks.iter().filter(|t| &t.kind == b"soun" && !t.sizes.is_empty()) {
+            let config = match (&track.codec, track.fixed) {
+                (b"mp4a", _) => Some(aac::Config::parse(&track.settings)?),
+                (_, Some(_)) => None,
+                _ => {
+                    return Err("Only AAC and uncompressed (PCM) sound can be rebuilt. This \
+                         reference uses another audio format."
+                        .into())
+                }
+            };
+            audio.push((track, config));
         }
         audio.sort_by_key(|(track, _)| track.first_offset);
-        let format = Format { video, h264, audio };
-        format.check_against(reference)?;
+
+        let known = |track: &Track| std::ptr::eq(track, video) || audio.iter().any(|(t, _)| std::ptr::eq(*t, track));
+        let others: Vec<&Track> = movie.tracks.iter().filter(|t| !known(t) && t.sizes.len() > 1).collect();
+        let longest = longest_run(&others, movie);
+        let other_data = if others.is_empty() { 0 } else { (longest * 4).max(64 << 10) };
+
+        let uncompressed = audio.iter().filter(|(_, config)| config.is_none()).count();
+        let packets = if uncompressed == 0 {
+            None
+        } else {
+            if uncompressed < audio.len() || !others.is_empty() || matches!(units, Video::Av1(_)) {
+                return Err(UNSUPPORTED.into());
+            }
+            Some(Packets::of(&audio, movie).ok_or(UNSUPPORTED)?)
+        };
+        let format = Format { video, units, audio, packets, other_data };
+        format.rehearse(reference)?;
         Ok(format)
     }
 
-    /// The healthy file's index says how long each sound frame is. If measuring
-    /// them gives other answers, this encoder does something unsupported, and
-    /// it is better to say so than to produce noise.
-    fn check_against(&self, reference: &Path) -> Result<(), String> {
-        let mut source = Source::open(reference).map_err(|e| e.to_string())?;
-        for (track, config) in &self.audio {
-            for (&size, &offset) in track.sizes.iter().zip(&track.offsets).take(300) {
-                let data = source.at(offset, aac::MAX_FRAME).map_err(|e| e.to_string())?;
-                if config.frame_len(data) != Some(size as usize) {
-                    return Err("The sound in this recording is stored in a way that cannot be rebuilt yet.".into());
+    /// Find the frames of the healthy file without using its index, then
+    /// compare with the index. If they differ, this recorder does something
+    /// unsupported, and it is better to say so than to produce noise.
+    fn rehearse(&self, reference: &Path) -> Result<(), String> {
+        let tracks = || std::iter::once(self.video).chain(self.audio.iter().map(|(track, _)| *track));
+        let start = tracks().map(|t| t.first_offset).min().unwrap_or(0);
+        let last = tracks().filter_map(|t| t.chunks.iter().map(|c| c.0 + c.1).max()).max().unwrap_or(0);
+        let end = last.min(start + REHEARSAL);
+        let mut scan = Scan::new(reference, self, end).map_err(|e| e.to_string())?;
+        scan.run(start).map_err(|e| e.to_string())?;
+
+        for (track, found) in tracks().zip(std::iter::once(&scan.frames).chain(&scan.sound)) {
+            let (right, all) = if self.packets.is_some() && &track.kind == b"soun" {
+                let inside = track.chunks.iter().filter(|c| c.0 + c.1 <= end);
+                (found.iter().map(|f| f.size as u64).sum(), inside.map(|c| c.1).sum())
+            } else {
+                let found: std::collections::HashSet<_> = found.iter().map(|f| (f.at, f.size)).collect();
+                let inside = track.offsets.iter().zip(&track.sizes).filter(|(&at, &size)| at + size as u64 <= end);
+                let (mut right, mut all) = (0u64, 0u64);
+                for (&at, &size) in inside {
+                    all += 1;
+                    right += found.contains(&(at, size)) as u64;
                 }
+                (right, all)
+            };
+            if right * 20 < all * 19 {
+                return Err(UNSUPPORTED.into());
             }
         }
         Ok(())
+    }
+}
+
+/// Most bytes that `tracks` store in one stretch of the file.
+fn longest_run(tracks: &[&Track], movie: &Movie) -> u64 {
+    let mut chunks: Vec<(u64, u64, bool)> = movie
+        .tracks
+        .iter()
+        .flat_map(|t| {
+            let ours = tracks.iter().any(|o| std::ptr::eq(*o, t));
+            t.chunks.iter().map(move |c| (c.0, c.1, ours))
+        })
+        .collect();
+    chunks.sort_unstable();
+    let (mut run, mut longest) = (0, 0);
+    for (_, len, ours) in chunks {
+        run = if ours { run + len } else { 0 };
+        longest = longest.max(run);
+    }
+    longest
+}
+
+impl Packets {
+    fn of(audio: &[(&Track, Option<aac::Config>)], movie: &Movie) -> Option<Packets> {
+        let mut size = 0;
+        for (track, _) in audio {
+            // The last packet of a recording may be shorter.
+            let (_, whole) = track.chunks.split_last()?;
+            size = whole.iter().fold(size, |size, chunk| gcd(size, chunk.1 as i64));
+        }
+        let tracks: Vec<&Track> = audio.iter().map(|(track, _)| *track).collect();
+        let most = longest_run(&tracks, movie) / size.max(1) as u64;
+        // Smaller packets leave too many places where a picture might start.
+        (256..1 << 24).contains(&size).then_some(Packets { size: size as u32, in_a_row: most as usize * 2 + 2 })
     }
 }
 
@@ -189,8 +311,9 @@ impl Source {
 /// What was found at one position.
 enum Found {
     Video(Unit, u32),
-    /// A video unit that runs past the end of the file: the recording stopped here.
-    CutOff,
+    /// A video unit that runs past the end of the file: the recording stopped
+    /// here, or the length is damaged. True if it starts a new picture.
+    CutOff(bool),
     Sound(u32),
     Nothing,
 }
@@ -204,6 +327,8 @@ struct Frame {
     reference: bool,
     order: u32,
     has_picture: bool,
+    /// Seconds of sound written before it.
+    heard: f64,
 }
 
 struct Scan<'a> {
@@ -213,8 +338,15 @@ struct Scan<'a> {
     end: u64,
     frames: Vec<Frame>,
     sound: Vec<Vec<Frame>>,
+    /// Length of each sound track so far.
+    played: Vec<u64>,
+    /// Tracks of the uncompressed packets since the last picture.
+    in_a_row: Vec<usize>,
     open: Option<Frame>,
-    skipped: u64,
+    /// Bytes that were not recognised.
+    unread: u64,
+    /// Pictures that were recognised but need one that was lost.
+    dropped: u64,
     /// Set after damage: pictures cannot be decoded until the next key frame.
     awaiting_key: bool,
 }
@@ -228,8 +360,11 @@ impl<'a> Scan<'a> {
             end,
             frames: Vec::new(),
             sound: vec![Vec::new(); format.audio.len()],
+            played: vec![0; format.audio.len()],
+            in_a_row: Vec::new(),
             open: None,
-            skipped: 0,
+            unread: 0,
+            dropped: 0,
             awaiting_key: true,
         })
     }
@@ -239,42 +374,54 @@ impl<'a> Scan<'a> {
         while at < self.end {
             match self.find(at)? {
                 Found::Video(unit, size) => {
+                    self.in_a_row.clear();
                     self.add_unit(at, unit, size);
                     at += size as u64;
+                    continue;
                 }
                 Found::Sound(size) => {
-                    self.close_frame();
-                    let track = self.next_sound_track();
-                    let duration = self.format.audio[track].0.ticks;
-                    self.sound[track].push(Frame {
-                        at, size, duration, key: true, reference: false, order: 0, has_picture: false,
-                    });
+                    self.add_sound(at, size);
                     at += size as u64;
+                    continue;
                 }
-                Found::CutOff => {
-                    // Whatever part of this picture was written is unusable.
-                    self.open = None;
-                    break;
-                }
-                Found::Nothing => {
-                    self.close_frame();
-                    let resumed = self.resume_after(at)?;
-                    if let Some(next) = resumed {
-                        self.skipped += next - at;
-                        self.awaiting_key = true;
-                        at = next;
-                    } else {
-                        // Nothing but a partly written frame, or damage, is left.
-                        if self.end - at > aac::MAX_FRAME as u64 {
-                            self.skipped += self.end - at;
-                        }
-                        break;
+                Found::CutOff(new_picture) => {
+                    if !new_picture {
+                        // Whatever part of this picture was written is unusable.
+                        self.open = None;
                     }
                 }
+                Found::Nothing => {
+                    if let Some(next) = self.after_other_data(at)? {
+                        self.close_frame();
+                        at = next;
+                        continue;
+                    }
+                }
+            }
+            self.close_frame();
+            at = self.forget_noise(at);
+            if let Some(next) = self.resume_after(at)? {
+                self.unread += next - at;
+                self.awaiting_key = true;
+                at = next;
+            } else {
+                // Nothing but a partly written frame, or damage, is left.
+                if !matches!(self.find(at)?, Found::CutOff(_)) && self.end - at > self.tail() {
+                    self.unread += self.end - at;
+                }
+                break;
             }
         }
         self.close_frame();
         Ok(())
+    }
+
+    /// Anything closer than this to the end may be a partly written sound frame.
+    fn tail(&self) -> u64 {
+        match self.format.packets {
+            Some(packets) => packets.size as u64 * (packets.in_a_row as u64 + 1),
+            None => aac::MAX_FRAME as u64,
+        }
     }
 
     /// Identify what starts at `at`, confirmed by something valid following it.
@@ -283,42 +430,89 @@ impl<'a> Scan<'a> {
             let next = at + size as u64;
             if next > self.end {
                 // Only a real picture can be cut off; anything else is a chance match.
-                if matches!(unit, Unit::Slice { .. }) && size < 16 << 20 {
-                    return Ok(Found::CutOff);
+                if size < MAX_UNIT {
+                    match unit {
+                        Unit::Slice { first, .. } => return Ok(Found::CutOff(first)),
+                        Unit::Hidden => return Ok(Found::CutOff(true)),
+                        _ => {}
+                    }
                 }
-            } else if next == self.end
-                || Self::unit_at(&mut self.ahead, self.format, self.end, next)?.is_some()
-                || Self::sound_at(&mut self.ahead, self.format, self.end, next)?.is_some()
-                || self.end - next < aac::MAX_FRAME as u64
-            {
+            } else if self.confirmed(next)? {
                 return Ok(Found::Video(unit, size));
             }
         }
+        if let Some(packets) = self.format.packets {
+            let sample = self.format.audio[0].0.fixed.unwrap_or(1) as u64;
+            let size = (packets.size as u64).min((self.end - at) / sample * sample);
+            let room = size > 0 && self.in_a_row.len() < packets.in_a_row;
+            return Ok(if room { Found::Sound(size as u32) } else { Found::Nothing });
+        }
         Ok(match Self::sound_at(&mut self.here, self.format, self.end, at)? {
-            Some(size) => Found::Sound(size),
-            None => Found::Nothing,
+            Some(size) if self.format.other_data == 0 || self.confirmed(at + size as u64)? => Found::Sound(size),
+            _ => Found::Nothing,
         })
     }
 
-    fn unit_at(source: &mut Source, format: &Format, end: u64, at: u64) -> std::io::Result<Option<(Unit, u32)>> {
-        let room = end.saturating_sub(at).min(68) as usize;
-        let head = source.at(at, room)?;
-        if head.len() < 5 || head[0] != 0 {
-            return Ok(None); // no unit is 16 MB or longer
+    /// Whether something valid, or the end of the recording, is at `next`.
+    fn confirmed(&mut self, next: u64) -> std::io::Result<bool> {
+        Ok(self.end - next < self.tail()
+            || Self::unit_at(&mut self.ahead, self.format, self.end, next)?.is_some()
+            || self.step(next)?.is_some()
+            || self.after_other_data(next)?.is_some())
+    }
+
+    /// Where the unit or sound at `at` ends, if there is one.
+    fn step(&mut self, at: u64) -> std::io::Result<Option<u64>> {
+        if let Some((_, size)) = Self::unit_at(&mut self.ahead, self.format, self.end, at)? {
+            return Ok(Some(at + size as u64).filter(|&next| next <= self.end));
         }
-        let len = u32::from_be_bytes([head[0], head[1], head[2], head[3]]) as usize;
-        if len == 0 {
+        if let Some(packets) = self.format.packets {
+            for count in 1..=packets.in_a_row as u64 {
+                let next = at + count * packets.size as u64;
+                if Self::unit_at(&mut self.ahead, self.format, self.end, next)?.is_some() {
+                    return Ok(Some(next));
+                }
+            }
             return Ok(None);
         }
-        let body = &head[4..head.len().min(4 + len)];
-        Ok(format.h264.unit(body, len).map(|unit| (unit, len as u32 + 4)))
+        Ok(Self::sound_at(&mut self.ahead, self.format, self.end, at)?.map(|size| at + size as u64))
+    }
+
+    /// One match can be chance; a run of them is not.
+    fn run_of_four(&mut self, mut at: u64) -> std::io::Result<bool> {
+        for _ in 0..4 {
+            match self.step(at)? {
+                Some(next) => at = next,
+                None => return Ok(false),
+            }
+            if at == self.end {
+                break;
+            }
+        }
+        Ok(true)
+    }
+
+    /// Where video or sound carries on if `at` is the start of another track's data.
+    fn after_other_data(&mut self, at: u64) -> std::io::Result<Option<u64>> {
+        let limit = self.end.min(at + self.format.other_data);
+        for next in at + 1..limit {
+            if self.run_of_four(next)? {
+                return Ok(Some(next));
+            }
+        }
+        Ok(None)
+    }
+
+    fn unit_at(source: &mut Source, format: &Format, end: u64, at: u64) -> std::io::Result<Option<(Unit, u32)>> {
+        let room = end.saturating_sub(at).min(video::HEAD as u64) as usize;
+        Ok(format.units.unit(source.at(at, room)?))
     }
 
     fn sound_at(source: &mut Source, format: &Format, end: u64, at: u64) -> std::io::Result<Option<u32>> {
         let room = end.saturating_sub(at).min(aac::MAX_FRAME as u64) as usize;
         let data = source.at(at, room)?;
         let mut tried: Vec<&aac::Config> = Vec::new();
-        for (_, config) in &format.audio {
+        for config in format.audio.iter().filter_map(|(_, config)| config.as_ref()) {
             if !tried.contains(&config) {
                 if let Some(len) = config.frame_len(data) {
                     return Ok(Some(len as u32));
@@ -332,15 +526,16 @@ impl<'a> Scan<'a> {
     fn add_unit(&mut self, at: u64, unit: Unit, size: u32) {
         let begins = match unit {
             Unit::Slice { first, .. } => first,
-            Unit::Prefix => true,
+            Unit::Prefix | Unit::Hidden => true,
             Unit::Suffix => false,
         };
         if begins && self.open.is_some_and(|f| f.has_picture) {
             self.close_frame();
         }
         let duration = self.format.video.ticks;
+        let heard = if self.sound.is_empty() { 0.0 } else { self.sound_seconds(0) };
         let frame = self.open.get_or_insert(Frame {
-            at, size: 0, duration, key: false, reference: false, order: 0, has_picture: false,
+            at, size: 0, duration, key: false, reference: false, order: 0, has_picture: false, heard,
         });
         frame.size += size;
         if let Unit::Slice { key, reference, order, .. } = unit {
@@ -354,7 +549,7 @@ impl<'a> Scan<'a> {
     fn close_frame(&mut self) {
         if let Some(frame) = self.open.take().filter(|f| f.has_picture) {
             if self.awaiting_key && !frame.key {
-                self.skipped += frame.size as u64;
+                self.dropped += frame.size as u64;
                 return;
             }
             if self.awaiting_key {
@@ -369,41 +564,53 @@ impl<'a> Scan<'a> {
 
     /// Recorders write sound in time order, so the next frame belongs to
     /// whichever track is furthest behind.
-    fn next_sound_track(&self) -> usize {
-        (0..self.sound.len())
+    fn add_sound(&mut self, at: u64, size: u32) {
+        self.close_frame();
+        let track = (0..self.sound.len())
             .min_by(|&a, &b| self.sound_seconds(a).total_cmp(&self.sound_seconds(b)))
-            .unwrap_or(0)
+            .unwrap_or(0);
+        let description = self.format.audio[track].0;
+        let duration = description.ticks * description.fixed.map_or(1, |bytes| size / bytes);
+        if self.format.packets.is_some() {
+            self.in_a_row.push(track);
+        }
+        self.played[track] += duration as u64;
+        self.sound[track].push(Frame {
+            at, size, duration, key: true, reference: false, order: 0, has_picture: false, heard: 0.0,
+        });
+    }
+
+    /// Anything passes for uncompressed sound, so when the next picture does
+    /// not turn up in time, what came since the last one was not sound.
+    fn forget_noise(&mut self, at: u64) -> u64 {
+        let mut from = at;
+        for track in std::mem::take(&mut self.in_a_row) {
+            if let Some(packet) = self.sound[track].pop() {
+                self.played[track] -= packet.duration as u64;
+                from = from.min(packet.at);
+            }
+        }
+        from
     }
 
     fn sound_seconds(&self, track: usize) -> f64 {
-        let ticks: u64 = self.sound[track].iter().map(|f| f.duration as u64).sum();
-        ticks as f64 / self.format.audio[track].0.timescale as f64
+        self.played[track] as f64 / self.format.audio[track].0.timescale as f64
     }
 
     /// First position after damage where a full picture starts again.
     fn resume_after(&mut self, from: u64) -> std::io::Result<Option<u64>> {
         for at in from + 1..self.end {
-            if self.here.at(at, 1)?.first() != Some(&0) {
+            let room = (self.end - at).min(video::HEAD as u64) as usize;
+            let head = self.here.at(at, room)?;
+            if !self.format.units.may_restart(head) {
                 continue;
             }
-            let key = |unit: &Unit| matches!(unit, Unit::Slice { first: true, .. } | Unit::Prefix);
-            let found = Self::unit_at(&mut self.here, self.format, self.end, at)?;
-            if found.as_ref().is_some_and(|(unit, _)| key(unit)) {
-                if let Found::Video(_, size) = self.find(at)? {
-                    // One match can be chance; a run of them is not.
-                    let mut next = at + size as u64;
-                    let mut run = 1;
-                    while run < 4 && next < self.end {
-                        match self.find(next)? {
-                            Found::Video(_, size) | Found::Sound(size) => next += size as u64,
-                            _ => break,
-                        }
-                        run += 1;
-                    }
-                    if run == 4 {
-                        return Ok(Some(at));
-                    }
-                }
+            let starts = matches!(
+                self.format.units.unit(head),
+                Some((Unit::Slice { first: true, .. } | Unit::Prefix, _))
+            );
+            if starts && self.run_of_four(at)? {
+                return Ok(Some(at));
             }
         }
         Ok(None)
@@ -422,8 +629,42 @@ impl<'a> Scan<'a> {
         for (track, end) in ends.into_iter().enumerate() {
             let scale = self.format.audio[track].0.timescale as f64;
             if let Some(frame) = self.sound[track].last_mut() {
-                frame.duration += ((latest - end) * scale) as u32;
+                let silence = ((latest - end) * scale) as u32;
+                frame.duration += silence;
+                self.played[track] += silence as u64;
             }
+        }
+    }
+
+    /// Recordings with an uneven frame rate lose the time of each picture with
+    /// the index. The sound stored next to it still tells, to within a packet,
+    /// so skip ahead by whole frames wherever the pictures fall behind it.
+    fn follow_sound(&mut self, usual: u32) {
+        let scale = self.format.video.timescale as f64;
+        let mut steps: Vec<f64> =
+            self.frames.windows(2).map(|f| f[1].heard - f[0].heard).filter(|&step| step > 0.0).collect();
+        if steps.is_empty() || usual == 0 {
+            return;
+        }
+        steps.sort_unstable_by(f64::total_cmp);
+        let usual = usual as f64;
+        let margin = steps[steps.len() / 2] * scale + usual;
+        let start = self.frames[0].heard;
+        let mut now = 0.0;
+        for i in 1..self.frames.len() {
+            let behind = (self.frames[i].heard - start) * scale - (now + usual);
+            let duration = if behind > margin {
+                usual + (behind / usual).floor() * usual
+            } else if behind < -margin {
+                (usual + behind).max(1.0).floor()
+            } else {
+                usual
+            };
+            self.frames[i - 1].duration = duration as u32;
+            now += duration;
+        }
+        if let Some(last) = self.frames.last_mut() {
+            last.duration = usual as u32;
         }
     }
 }
@@ -477,8 +718,13 @@ fn display_delays(frames: &[Frame], order_bits: Option<usize>, usual: u32) -> Ve
 
 /// Copy the recognised frames into `output` and append the new index.
 fn write(broken: &Path, output: &Path, movie: &Movie, format: &Format, scan: Scan) -> std::io::Result<()> {
-    let usual = format.video.start / format.video.ticks;
-    let delays = display_delays(&scan.frames, format.h264.order_bits(), usual);
+    let ticks = format.video.uneven.unwrap_or(format.video.ticks).max(1);
+    let delays = display_delays(&scan.frames, format.units.order_bits(), format.video.start / ticks);
+    // Delays count frames, and frames need not all last equally long.
+    let mut decoded: Vec<u64> = vec![0];
+    for i in 0..scan.frames.len() + delays.iter().max().map_or(0, |&delay| delay as usize) {
+        decoded.push(decoded[i] + scan.frames.get(i).map_or(ticks, |f| f.duration) as u64);
+    }
 
     let mut pieces: Vec<(usize, usize, Frame)> = Vec::new();
     pieces.extend(scan.frames.iter().enumerate().map(|(i, f)| (0, i, *f)));
@@ -488,7 +734,11 @@ fn write(broken: &Path, output: &Path, movie: &Movie, format: &Format, scan: Sca
     pieces.sort_unstable_by_key(|(_, _, frame)| frame.at);
 
     let mut out = BufWriter::with_capacity(1 << 20, File::create(output)?);
-    out.write_all(b"\0\0\0\x20ftypisom\0\0\x02\0isomiso2avc1mp41")?;
+    out.write_all(if movie.quicktime {
+        b"\0\0\0\x14ftypqt  \0\0\x02\0qt  \0\0\0\x0cfree\0\0\0\0"
+    } else {
+        b"\0\0\0\x20ftypisom\0\0\x02\0isomiso2avc1mp41"
+    })?;
     let header_at = 32u64;
     out.write_all(b"\0\0\0\x01mdat\0\0\0\0\0\0\0\0")?;
     let mut position = header_at + 16;
@@ -507,7 +757,7 @@ fn write(broken: &Path, output: &Path, movie: &Movie, format: &Format, scan: Sca
             offset: position,
             size: frame.size,
             duration: frame.duration,
-            delay: if *track == 0 { delays[*i] } else { 0 },
+            delay: if *track == 0 { (decoded[*i + delays[*i] as usize] - decoded[*i]) as u32 } else { 0 },
             key: frame.key,
         });
         position += frame.size as u64;

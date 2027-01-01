@@ -295,7 +295,7 @@ fn repair_from_reference(
 
     log.push("Rebuilding the index from the reference file...".to_string());
     let report = rebuild::rebuild_index(broken, reference, output)
-        .and_then(|report| rebuild::check_decodes(ffmpeg, output).map(|_| report))
+        .and_then(|report| rebuild::check_decodes(ffmpeg, output, report.seconds).map(|_| report))
         .map_err(|error| {
             let _ = std::fs::remove_file(output);
             log.push(error.clone());
@@ -1150,7 +1150,7 @@ mod tests {
         let output = dir.path().join("out.mp4");
         repair_from_reference(&bundled_ffmpeg(), broken, reference, &output, &mut vec![])?;
         assert!(output_is_valid(&output));
-        rebuild::check_decodes(&bundled_ffmpeg(), &output)
+        rebuild::check_decodes(&bundled_ffmpeg(), &output, 5.0)
     }
 
     /// The demo recording without its index, as if the PC had lost power.

@@ -67,17 +67,23 @@ pub fn top_level(path: &Path) -> std::io::Result<Vec<([u8; 4], u64, u64)>> {
 pub struct Track {
     pub kind: [u8; 4],
     pub codec: [u8; 4],
-    /// avcC contents for video, AudioSpecificConfig for sound.
+    /// avcC or hvcC contents for video, AudioSpecificConfig for AAC sound.
     pub settings: Vec<u8>,
     pub timescale: u32,
     /// Ticks per sample, averaged when the rate is not constant.
     pub ticks: u32,
+    /// The commonest length of a sample, when they differ.
+    pub uneven: Option<u32>,
     /// Edit list entries before the last (initial silence), and the last one's start.
     lead_in: Vec<(u32, i32)>,
     pub start: u32,
     pub first_offset: u64,
     pub sizes: Vec<u32>,
     pub offsets: Vec<u64>,
+    /// Offset and length of every run of samples stored together.
+    pub chunks: Vec<(u64, u64)>,
+    /// Bytes per sample of uncompressed sound, whose samples are all alike.
+    pub fixed: Option<u32>,
     header: Vec<u8>,
     media_header: Vec<u8>,
     handler: Vec<u8>,
@@ -88,6 +94,8 @@ pub struct Track {
 pub struct Movie {
     header: Vec<u8>,
     timescale: u32,
+    /// Written by something that follows QuickTime's rules instead of MP4's.
+    pub quicktime: bool,
     pub tracks: Vec<Track>,
 }
 
@@ -105,7 +113,12 @@ impl Movie {
         let header = descend(&moov, &[b"mvhd"]).ok_or(DAMAGED)?.to_vec();
         let timescale = be32(&header, if header[0] == 1 { 20 } else { 12 }).ok_or(DAMAGED)?;
         let tracks = children(&moov, b"trak").into_iter().filter_map(Track::read).collect();
-        Ok(Movie { header, timescale, tracks })
+        let mut brand = [0; 4];
+        if let Some(&(_, at, _)) = boxes.iter().find(|b| &b.0 == b"ftyp") {
+            file.seek(SeekFrom::Start(at)).map_err(|e| e.to_string())?;
+            file.read_exact(&mut brand).map_err(|_| DAMAGED)?;
+        }
+        Ok(Movie { header, timescale, quicktime: &brand == b"qt  ", tracks })
     }
 }
 
@@ -120,6 +133,7 @@ impl Track {
         let codec: [u8; 4] = description.get(12..16)?.try_into().ok()?;
         let settings = match &codec {
             b"avc1" | b"avc3" => descend(description.get(16 + 78..)?, &[b"avcC"])?.to_vec(),
+            b"hvc1" | b"hev1" => descend(description.get(16 + 78..)?, &[b"hvcC"])?.to_vec(),
             b"mp4a" => audio_settings(&description).unwrap_or_default(),
             _ => Vec::new(),
         };
@@ -133,8 +147,12 @@ impl Track {
         let total: u64 = runs.iter().map(|r| r.0 as u64 * r.1 as u64).sum();
         // The last sample is often a different length, so it does not count as a change of rate.
         let common = runs.iter().max_by_key(|r| r.0).map_or(0, |r| r.1);
-        let odd: u64 = runs.iter().filter(|r| r.1 != common).map(|r| r.0 as u64).sum();
-        let ticks = if odd <= 1 { common } else { (total / samples.max(1)) as u32 };
+        let steady = match runs.split_last() {
+            Some((last, others)) => others.iter().all(|r| r.1 == common) && (last.1 == common || last.0 == 1),
+            None => true,
+        };
+        let uneven = (!steady).then_some(common);
+        let ticks = if steady { common } else { (total / samples.max(1)) as u32 };
 
         let mut edits: Vec<(u32, i32)> = descend(trak, &[b"edts", b"elst"])
             .filter(|list| list.first() == Some(&0))
@@ -147,18 +165,30 @@ impl Track {
         let start = edits.pop().map_or(0, |edit| edit.1.max(0) as u32);
         edits.retain(|edit| edit.1 < 0);
 
-        let (sizes, offsets) = samples_of(table)?;
+        let (sizes, offsets, chunks) = samples_of(table)?;
+        let channels = description.get(32..34).map_or(1, |c| u16::from_be_bytes([c[0], c[1]]) as u32);
+        let uncompressed = matches!(
+            &codec,
+            b"sowt" | b"twos" | b"lpcm" | b"in24" | b"in32" | b"fl32" | b"fl64" | b"ipcm" | b"fpcm" | b"raw "
+        );
+        let fixed = sizes
+            .first()
+            .copied()
+            .filter(|&size| uncompressed && ticks == 1 && size >= channels && sizes.iter().all(|&s| s == size));
         Some(Track {
             kind: handler.get(8..12)?.try_into().ok()?,
             codec,
             settings,
             timescale,
             ticks,
+            uneven,
             lead_in: edits,
             start,
             first_offset: offsets.first().copied().unwrap_or(u64::MAX),
             sizes,
             offsets,
+            chunks,
+            fixed,
             header: descend(trak, &[b"tkhd"])?.to_vec(),
             media_header,
             handler,
@@ -199,8 +229,10 @@ fn audio_settings(description: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
-/// Size and file offset of every sample in a healthy track.
-fn samples_of(table: &[u8]) -> Option<(Vec<u32>, Vec<u64>)> {
+type Samples = (Vec<u32>, Vec<u64>, Vec<(u64, u64)>);
+
+/// Size and file offset of every sample in a healthy track, and its chunks.
+fn samples_of(table: &[u8]) -> Option<Samples> {
     let sizes_box = descend(table, &[b"stsz"])?;
     let (fixed, count) = (be32(sizes_box, 4)?, be32(sizes_box, 8)? as usize);
     let sizes: Vec<u32> = if fixed > 0 {
@@ -219,6 +251,7 @@ fn samples_of(table: &[u8]) -> Option<(Vec<u32>, Vec<u64>)> {
         .map(|i| Some((be32(map, 8 + i * 12)?, be32(map, 12 + i * 12)?)))
         .collect::<Option<_>>()?;
     let mut offsets = Vec::with_capacity(sizes.len());
+    let mut stored = Vec::with_capacity(chunks.len());
     let mut run = 0;
     for (chunk, &start) in chunks.iter().enumerate() {
         while runs.get(run + 1).is_some_and(|next| next.0 as usize <= chunk + 1) {
@@ -230,8 +263,9 @@ fn samples_of(table: &[u8]) -> Option<(Vec<u32>, Vec<u64>)> {
             offsets.push(at);
             at += size as u64;
         }
+        stored.push((start, at - start));
     }
-    (offsets.len() == sizes.len()).then_some((sizes, offsets))
+    (offsets.len() == sizes.len()).then_some((sizes, offsets, stored))
 }
 
 /// Where one recovered sample sits in the new file.
@@ -240,7 +274,7 @@ pub struct Sample {
     pub offset: u64,
     pub size: u32,
     pub duration: u32,
-    /// Display time minus decode time, in samples.
+    /// Display time minus decode time.
     pub delay: u32,
     pub key: bool,
 }
@@ -260,12 +294,13 @@ fn table(name: &[u8; 4], entries: &[Vec<u32>]) -> Vec<u8> {
     boxed(name, &body)
 }
 
-fn run_lengths(values: impl Iterator<Item = u32>) -> Vec<Vec<u32>> {
+/// Merge neighbouring (count, value) pairs that have the same value.
+fn run_lengths(values: impl Iterator<Item = (u32, u32)>) -> Vec<Vec<u32>> {
     let mut out: Vec<Vec<u32>> = Vec::new();
-    for value in values {
+    for (count, value) in values.filter(|v| v.0 > 0) {
         match out.last_mut() {
-            Some(run) if run[1] == value => run[0] += 1,
-            _ => out.push(vec![1, value]),
+            Some(run) if run[1] == value => run[0] += count,
+            _ => out.push(vec![count, value]),
         }
     }
     out
@@ -290,11 +325,17 @@ pub fn index(movie: &Movie, tracks: &[(&Track, Vec<Sample>)]) -> Vec<u8> {
     for (track, samples) in tracks {
         let media: u64 = samples.iter().map(|s| s.duration as u64).sum();
         // The edit list hides the encoder's start-up delay.
-        let extra = samples.iter().map(|s| s.delay).min().unwrap_or(0) * track.ticks;
+        let extra = samples.iter().map(|s| s.delay).min().unwrap_or(0);
         let start = track.start.max(extra);
         let to_movie = |t: u64| t * movie.timescale as u64 / track.timescale.max(1) as u64;
         let reordering = samples.iter().any(|s| s.delay > 0);
-        let shown = to_movie(if reordering { media } else { media.saturating_sub(start as u64) });
+        let mut decoded = 0;
+        let mut end = 0;
+        for sample in samples {
+            end = end.max(decoded + sample.delay as u64 + sample.duration as u64);
+            decoded += sample.duration as u64;
+        }
+        let shown = to_movie(end.saturating_sub(start as u64));
         let lead_in: u64 = track.lead_in.iter().map(|e| e.0 as u64).sum();
         longest = longest.max(shown + lead_in);
 
@@ -302,12 +343,14 @@ pub fn index(movie: &Movie, tracks: &[(&Track, Vec<Sample>)]) -> Vec<u8> {
             track.lead_in.iter().map(|e| vec![e.0, e.1 as u32, 0x10000]).collect();
         edits.push(vec![shown.min(u32::MAX as u64) as u32, start, 0x10000]);
 
+        // Uncompressed sound is indexed by the single sample, not by the packet.
+        let count = |s: &Sample| track.fixed.map_or(1, |bytes| s.size / bytes);
         let mut chunks: Vec<(u64, u32)> = Vec::new();
         let mut next = 0;
         for sample in samples {
             match chunks.last_mut() {
-                Some(chunk) if sample.offset == next => chunk.1 += 1,
-                _ => chunks.push((sample.offset, 1)),
+                Some(chunk) if sample.offset == next => chunk.1 += count(sample),
+                _ => chunks.push((sample.offset, count(sample))),
             }
             next = sample.offset + sample.size as u64;
         }
@@ -319,9 +362,14 @@ pub fn index(movie: &Movie, tracks: &[(&Track, Vec<Sample>)]) -> Vec<u8> {
         }
 
         let mut stbl = boxed(b"stsd", &track.description);
-        stbl.extend(table(b"stts", &run_lengths(samples.iter().map(|s| s.duration))));
+        stbl.extend(table(b"stts", &run_lengths(samples.iter().flat_map(|s| {
+            // Any stretching falls on the packet's last sample.
+            let others = count(s) - 1;
+            let rest = others * if track.fixed.is_some() { track.ticks } else { 0 };
+            [(others, track.ticks), (1, s.duration - rest)]
+        }))));
         if reordering {
-            let delays = run_lengths(samples.iter().map(|s| s.delay * track.ticks));
+            let delays = run_lengths(samples.iter().map(|s| (1, s.delay)));
             stbl.extend(table(b"ctts", &delays));
         }
         if &track.kind == b"vide" {
@@ -333,9 +381,12 @@ pub fn index(movie: &Movie, tracks: &[(&Track, Vec<Sample>)]) -> Vec<u8> {
             stbl.extend(table(b"stss", &keys));
         }
         stbl.extend(table(b"stsc", &chunk_map));
-        let mut sizes = vec![0; 8];
-        sizes.extend((samples.len() as u32).to_be_bytes());
-        sizes.extend(samples.iter().flat_map(|s| s.size.to_be_bytes()));
+        let mut sizes = vec![0; 4];
+        sizes.extend(track.fixed.unwrap_or(0).to_be_bytes());
+        sizes.extend(samples.iter().map(count).sum::<u32>().to_be_bytes());
+        if track.fixed.is_none() {
+            sizes.extend(samples.iter().flat_map(|s| s.size.to_be_bytes()));
+        }
         stbl.extend(boxed(b"stsz", &sizes));
         let offsets: Vec<_> = chunks.iter().map(|c| vec![(c.0 >> 32) as u32, c.0 as u32]).collect();
         stbl.extend(table(b"co64", &offsets));
