@@ -3,18 +3,9 @@ import { recordEventSafely } from '../../lib/stats.js';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
-// Sales are paused: the license database is gone, so a buyer would pay and get
-// no key. Set this to false, and restore the Buy button in public/index.html,
-// only once keys can be issued and validated again.
-const CHECKOUT_PAUSED = true;
-
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
-  }
-
-  if (CHECKOUT_PAUSED) {
-    return res.status(503).json({ error: 'Purchases are temporarily unavailable' });
   }
 
   if (!process.env.STRIPE_PRICE_ID || process.env.STRIPE_PRICE_ID.includes('PLACEHOLDER')) {

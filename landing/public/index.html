@@ -246,16 +246,6 @@
       font-size: 0.94rem;
     }
 
-    .notice {
-      max-width: 610px;
-      margin-top: 22px;
-      padding: 14px 16px;
-      border: 1px solid var(--neutral-200);
-      border-left: 3px solid var(--danger);
-      border-radius: 8px;
-      background: var(--neutral-50);
-    }
-
     /* Shown only to visitors who are not on Windows (see the script below). */
     .email-link {
       max-width: 480px;
@@ -537,8 +527,8 @@
         <p class="sub">OBS crashed and your recording won't play? Try local MP4 repair on Windows with a matching reference clip. Preview the result before you pay.</p>
         <div class="hero-actions">
           <a class="cta" id="download" href="https://github.com/jabeer4148-ops/StreamSalvage/releases/download/v1.0.2/StreamSalvage_1.0.2_x64-setup.exe" download>Download for Windows</a>
+          <button class="cta secondary" type="button" onclick="handleBuyClick(event)">Buy StreamSalvage - $29</button>
         </div>
-        <p class="notice" role="status">Purchases are temporarily unavailable. You can't buy a license to export repaired videos right now. Please check back later.</p>
         <p class="trust">Local processing · your files never leave your PC · $29 to export</p>
         <form class="email-link" id="email-link" hidden novalidate>
           <label for="email-link-address">Not at your Windows PC right now? Email yourself the download link.</label>
@@ -679,6 +669,33 @@
     </div>
   </footer>
   <script>
+    async function handleBuyClick(event) {
+      const btn = event.currentTarget;
+      const originalText = btn.textContent;
+
+      try {
+        btn.textContent = 'Redirecting to checkout...';
+        btn.disabled = true;
+
+        const response = await fetch('/api/create-checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await response.json();
+
+        if (data.url) {
+          window.location.href = data.url;
+          return;
+        }
+
+        throw new Error(data.error || 'Failed to create checkout');
+      } catch (error) {
+        alert('Something went wrong. Please try again.');
+        btn.textContent = originalText;
+        btn.disabled = false;
+      }
+    }
+
     // StreamSalvage only runs on Windows. A visitor on a phone or a Mac cannot
     // use the download button, so offer to email them the link instead.
     (function () {
