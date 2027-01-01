@@ -150,6 +150,9 @@ struct Format<'a> {
     packets: Option<Packets>,
     /// How far to look past data of other tracks (text, camera motion). Zero if there are none.
     other_data: u64,
+    /// The reference was written in a crash-safe layout, which the broken file
+    /// was not: it would still have an index.
+    crash_safe: bool,
 }
 
 /// Uncompressed sound has no structure to recognise, but recorders write it in
@@ -191,8 +194,11 @@ impl<'a> Format<'a> {
 
         let known = |track: &Track| std::ptr::eq(track, video) || audio.iter().any(|(t, _)| std::ptr::eq(*t, track));
         let others: Vec<&Track> = movie.tracks.iter().filter(|t| !known(t) && t.sizes.len() > 1).collect();
-        let longest = longest_run(&others, movie);
-        let other_data = if others.is_empty() { 0 } else { (longest * 4).max(64 << 10) };
+        let gaps = gaps(movie);
+        let longest = longest_run(&others, movie).max(gaps.iter().map(|gap| gap.1).max().unwrap_or(0));
+        // Such recorders leave the small indexes they wrote along the way.
+        let crash_safe = gaps.iter().any(|&(at, _)| source.at(at, 8).is_ok_and(|head| head.ends_with(b"moof")));
+        let other_data = if longest == 0 { 0 } else { (longest * 4).max(64 << 10) };
 
         let uncompressed = audio.iter().filter(|(_, config)| config.is_none()).count();
         let packets = if uncompressed == 0 {
@@ -203,7 +209,9 @@ impl<'a> Format<'a> {
             }
             Some(Packets::of(&audio, movie).ok_or(UNSUPPORTED)?)
         };
-        let format = Format { video, units, audio, packets, other_data };
+        // Any other data would pass for uncompressed sound.
+        let other_data = if packets.is_some() { 0 } else { other_data };
+        let format = Format { video, units, audio, packets, other_data, crash_safe };
         format.rehearse(reference)?;
         Ok(format)
     }
@@ -224,6 +232,10 @@ impl<'a> Format<'a> {
                 let inside = track.chunks.iter().filter(|c| c.0 + c.1 <= end);
                 (found.iter().map(|f| f.size as u64).sum(), inside.map(|c| c.1).sum())
             } else {
+                // A crash-safe file keeps its sound tracks in long blocks, which says
+                // nothing about their order in a file that alternates between them.
+                let any_track = self.crash_safe && &track.kind == b"soun";
+                let found = if any_track { scan.sound.iter().flatten().collect() } else { found.iter().collect::<Vec<_>>() };
                 let found: std::collections::HashSet<_> = found.iter().map(|f| (f.at, f.size)).collect();
                 let inside = track.offsets.iter().zip(&track.sizes).filter(|(&at, &size)| at + size as u64 <= end);
                 let (mut right, mut all) = (0u64, 0u64);
@@ -258,6 +270,14 @@ fn longest_run(tracks: &[&Track], movie: &Movie) -> u64 {
         longest = longest.max(run);
     }
     longest
+}
+
+/// Offset and length of every stretch between frames that belongs to no track.
+fn gaps(movie: &Movie) -> Vec<(u64, u64)> {
+    let mut chunks: Vec<(u64, u64)> = movie.tracks.iter().flat_map(|t| t.chunks.iter().copied()).collect();
+    chunks.sort_unstable();
+    let ends = chunks.iter().map(|c| c.0 + c.1);
+    ends.zip(chunks.iter().skip(1)).filter(|(end, next)| next.0 > *end).map(|(end, next)| (end, next.0 - end)).collect()
 }
 
 impl Packets {
@@ -430,7 +450,7 @@ impl<'a> Scan<'a> {
             let next = at + size as u64;
             if next > self.end {
                 // Only a real picture can be cut off; anything else is a chance match.
-                if size < MAX_UNIT {
+                if size < MAX_UNIT && !self.sound_then_picture(at)? {
                     match unit {
                         Unit::Slice { first, .. } => return Ok(Found::CutOff(first)),
                         Unit::Hidden => return Ok(Found::CutOff(true)),
@@ -451,6 +471,28 @@ impl<'a> Scan<'a> {
             Some(size) if self.format.other_data == 0 || self.confirmed(at + size as u64)? => Found::Sound(size),
             _ => Found::Nothing,
         })
+    }
+
+    /// Whether what is at `at` can be sound because the recording carries on
+    /// behind it. Sound sometimes looks like the start of a picture.
+    fn sound_then_picture(&mut self, at: u64) -> std::io::Result<bool> {
+        let (size, most) = match self.format.packets {
+            Some(packets) => (packets.size, packets.in_a_row),
+            None => match Self::sound_at(&mut self.here, self.format, self.end, at)? {
+                Some(size) => return Ok(self.step(at + size as u64)?.is_some()),
+                None => return Ok(false),
+            },
+        };
+        for count in 1..=most as u64 {
+            let next = at + count * size as u64;
+            let picture = Self::unit_at(&mut self.ahead, self.format, self.end, next)?;
+            if let Some((_, size)) = picture.filter(|(_, size)| next + *size as u64 <= self.end) {
+                if self.confirmed(next + size as u64)? {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
     }
 
     /// Whether something valid, or the end of the recording, is at `next`.

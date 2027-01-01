@@ -77,7 +77,7 @@ impl Config {
                 FILL => {
                     let mut count = bits.read(4)? as usize;
                     if count == 15 {
-                        count += bits.read(8)? as usize - 1;
+                        count = count + bits.read(8)? as usize - 1;
                     }
                     bits.skip(count * 8)?;
                 }

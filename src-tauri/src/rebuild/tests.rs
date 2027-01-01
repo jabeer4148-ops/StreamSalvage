@@ -469,3 +469,46 @@ fn spots_an_hevc_reference_recorded_at_another_resolution() {
 
     assert!(result.is_err());
 }
+
+#[test]
+fn is_not_fooled_by_sound_that_looks_like_a_cut_off_picture() {
+    let dir = TempDir::new().unwrap();
+    let codec = concat(&[X264, &["-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2"]]);
+    let healthy = record(&dir, "healthy.mov", 6, VIDEO, &[PINK], &codec);
+    let broken = crash(&healthy, 1.0);
+    let movie = Movie::read(&healthy).unwrap();
+    let track = |kind: &[u8; 4]| movie.tracks.iter().find(|t| &t.kind == kind).unwrap();
+    let mut data = std::fs::read(&broken).unwrap();
+    // The start of a real picture that claims to be 15 MB long, where a sound packet begins.
+    let picture = track(b"vide").offsets[40] as usize;
+    let sound = track(b"soun").chunks[100].0 as usize;
+    data.copy_within(picture..picture + 80, sound);
+    data[sound..sound + 4].copy_from_slice(&[0, 0xf0, 0, 0]);
+    std::fs::write(&broken, data).unwrap();
+
+    let report = rebuild_index(&broken, &healthy, &dir.path().join("out.mp4")).unwrap();
+
+    assert_eq!((report.video_frames, report.skipped_bytes), (180, 0));
+}
+
+#[test]
+fn accepts_a_reference_in_the_crash_safe_format_of_newer_recorders() {
+    let dir = TempDir::new().unwrap();
+    // Such files hold a second of picture, then a second of each sound track.
+    let audio = [PINK, "sine=f=440:b=4"];
+    let codec = concat(&[X264, AAC]);
+    let healthy = record(&dir, "healthy.mp4", 4, VIDEO, &audio, &codec);
+    let hybrid = concat(&[&codec, &["-movflags", "hybrid_fragmented"]]);
+    let reference = record(&dir, "ref.mp4", 4, VIDEO, &audio, &hybrid);
+    let output = dir.path().join("out.mp4");
+
+    rebuild_index(&crash(&healthy, 1.0), &reference, &output).unwrap();
+
+    // FFmpeg leaves the start-up delay out of such a reference, so compare only sizes and checksums.
+    let contents = |file: &Path, stream: &str| -> Vec<String> {
+        packets(file, stream).iter().map(|l| l.split(',').skip(4).take(2).collect()).collect()
+    };
+    for stream in ["v:0", "a:0", "a:1"] {
+        assert_eq!(contents(&output, stream), contents(&healthy, stream), "{stream}");
+    }
+}
