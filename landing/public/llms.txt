@@ -1,0 +1,32 @@
+# StreamSalvage
+
+> StreamSalvage is a Windows app that repairs MP4 and MOV recordings cut off by a crash or power loss. It rebuilds the missing index (moov atom) with the help of a short healthy clip from the same recorder. It runs on the user's own PC, without uploading the video.
+
+## Facts
+
+- Version: 1.0.4, for Windows
+- Price: free 30-second preview of the repaired video. Saving the full video costs $29 once, with no subscription. Full refund if it does not work.
+- Video: H.264, HEVC (H.265) and AV1
+- Sound: AAC. Uncompressed (PCM) sound works with H.264 and HEVC.
+- Not supported: Opus and ALAC sound, and cameras other than GoPro that store sensor data between all frames
+- Cannot help with: files of 0 bytes, deleted files, or video that was never written to the disk
+- Contact: support@streamsalvage.com
+
+## What was tested
+
+- OBS Studio 33.1, stopped mid-recording as in a power cut: standard MP4 and MOV recordings in H.264, HEVC and AV1 came back whole. Hybrid and fragmented MP4 recordings lost only the last second or two.
+- GoPro's own sample files from the Hero5 to Hero8, Karma, Fusion and Max (all H.264), with the index removed: every packet came back. HEVC GoPro files, newer models and files from a real GoPro crash were not tested.
+- One DJI drone recording from a real crash (6 minutes, 1080p H.264) came back whole.
+- One interrupted Xiaomi 14 phone video (4K H.264): everything the phone had saved came back. iPhones were not tested.
+
+## Guides
+
+- [Fix a corrupted OBS recording](https://www.streamsalvage.com/guides/fix-corrupted-obs-recording): steps and crash test results
+- [Recording remuxed, but the file may be incomplete](https://www.streamsalvage.com/guides/obs-recording-remuxed-file-may-be-incomplete)
+- [Phone died while recording a video](https://www.streamsalvage.com/guides/fix-corrupted-phone-video)
+- [GoPro battery died while recording](https://www.streamsalvage.com/guides/gopro-battery-died-recover-footage)
+- [Moov atom not found](https://www.streamsalvage.com/guides/moov-atom-not-found)
+- [Invalid data found when processing input](https://www.streamsalvage.com/guides/ffmpeg-invalid-data-found)
+- [How to choose a reference file](https://www.streamsalvage.com/guides/repair-mp4-with-reference-file)
+- [untrunc, the free open-source tool, compared](https://www.streamsalvage.com/guides/untrunc-alternative)
+- [All guides](https://www.streamsalvage.com/guides)

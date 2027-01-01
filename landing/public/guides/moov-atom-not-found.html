@@ -151,7 +151,7 @@
 
       <p class="eyebrow">Error explained</p>
       <h1>"Moov atom not found": what it means and how to fix it</h1>
-      <p class="meta">Last updated December 24, 2026 · ~5 min read</p>
+      <p class="meta">By Abdul Jabeer Shaik · Updated January 1, 2027 · ~5 min read</p>
 
       <p class="lead">You try to open an MP4 and get <code>moov atom not found</code> — in a player, in FFmpeg, or in a script. It looks fatal, but in most cases your footage is still there. This explains exactly what the error means, why it happens, and how to repair the file on your own PC.</p>
 
@@ -180,8 +180,8 @@
       <h2>How to fix "moov atom not found"</h2>
       <ol>
         <li><strong>Work on a copy.</strong> Never run repairs on your only file — duplicate it first.</li>
-        <li><strong>Try a stream copy first.</strong> A plain FFmpeg re-mux (<code>ffmpeg -i broken.mp4 -c copy fixed.mp4</code>) occasionally rebuilds a readable file when only the very end was lost. It's quick and worth a first attempt.</li>
-        <li><strong>Use a reference clip.</strong> If the stream copy fails, record ~10 seconds with the same app/settings and use it as a reference so the missing index can be rebuilt. This is what the open-source tool <a href="/guides/untrunc-alternative">untrunc</a> does — and what StreamSalvage does with a free preview and no command line.</li>
+        <li><strong>Check what FFmpeg can read.</strong> Run <code>ffprobe broken.mp4</code>. If it lists video and sound streams, a stream copy may be enough: <code>ffmpeg -i broken.mp4 -c copy fixed.mp4</code>. If it answers "moov atom not found", the index is missing and a stream copy cannot bring it back, so go to the next step.</li>
+        <li><strong>Use a reference clip.</strong> When the index is missing, record ~10 seconds with the same app/settings and use it as a reference so the missing index can be rebuilt. This is what the open-source tool <a href="/guides/untrunc-alternative">untrunc</a> does — and what StreamSalvage does with a free preview and no command line.</li>
         <li><strong>Confirm playback.</strong> Open the repaired file and check audio/video sync before trusting it.</li>
       </ol>
 
@@ -218,8 +218,10 @@
       <div class="related">
         <h3>Related guides</h3>
         <a href="/guides/repair-corrupted-mp4">How to repair a corrupted MP4 file →</a>
-        <a href="/guides/untrunc-alternative">untrunc: repair an MP4 without the command line →</a>
+        <a href="/guides/untrunc-alternative">untrunc: how to use it on Windows →</a>
         <a href="/guides/fix-corrupted-obs-recording">How to fix a corrupted OBS recording →</a>
+        <a href="/guides/how-to-uncorrupt-a-mp4">How to uncorrupt an MP4 →</a>
+        <a href="/guides/error-0xc00d36e5">Error 0xc00d36e5 “item is unplayable” →</a>
       </div>
     </div>
   </main>
@@ -233,7 +235,7 @@
         <a href="/#download">Download</a>
         <a href="mailto:support@streamsalvage.com">support@streamsalvage.com</a>
       </nav>
-      <p>© 2026 StreamSalvage. Built by a streamer, for streamers.</p>
+      <p>© 2027 StreamSalvage. Built by a streamer, for streamers.</p>
     </div>
   </footer>
 </body>

@@ -30,7 +30,14 @@
     "@type": "SoftwareApplication",
     "name": "StreamSalvage",
     "url": "https://www.streamsalvage.com",
-    "description": "StreamSalvage repairs corrupted OBS MP4 recordings caused by crashes. Local processing only — your files never leave your PC. Drag-and-drop interface, no command line required.",
+    "description": "StreamSalvage is a Windows app that repairs MP4 and MOV recordings cut off by a crash or power loss, by rebuilding the missing index from a short healthy reference clip. It is made for OBS recordings and also repairs GoPro Hero5 to Hero8 files. It works on your own PC, without uploading the video.",
+    "featureList": [
+      "Rebuilds a missing MP4 index (moov atom) from a reference clip",
+      "H.264, HEVC (H.265) and AV1 video",
+      "AAC sound, and uncompressed (PCM) sound with H.264 and HEVC",
+      "Free 30-second preview before buying",
+      "Repairs on your own PC, without uploading the video"
+    ],
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "Windows",
     "offers": {
@@ -44,7 +51,7 @@
         "description": "One-time purchase, no subscription"
       }
     },
-    "softwareVersion": "1.0.3",
+    "softwareVersion": "1.0.4",
     "downloadUrl": "https://www.streamsalvage.com/#download",
     "author": {
       "@type": "Person",
@@ -95,7 +102,7 @@
         "name": "Does this work for non-OBS recordings?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Sometimes. Other H.264 and HEVC recordings with AAC sound may be repairable with a matching reference clip, but only PC recordings have been tested. Many phones, drones, and cameras add extra data tracks that can prevent a repair."
+          "text": "Sometimes. GoPro files from the Hero5 to Hero8 work in our tests, and so did one crashed DJI drone recording and one Xiaomi 14 video. You need a healthy clip from the same device with the same settings. Other cameras and phones are untested, and some store extra data that prevents a repair. The preview is free, so you can check first."
         }
       }
     ]
@@ -380,6 +387,9 @@
       background: var(--white);
     }
 
+    p + table { margin-top: 20px; }
+    table + p { margin-top: 20px; }
+
     th,
     td {
       width: 50%;
@@ -526,7 +536,7 @@
         <h1 id="hero-title">Repair your corrupted OBS MP4 recording</h1>
         <p class="sub">OBS crashed and your recording won't play? Try local MP4 repair on Windows with a matching reference clip. Preview the result before you pay.</p>
         <div class="hero-actions">
-          <a class="cta" id="download" href="https://github.com/jabeer4148-ops/StreamSalvage/releases/download/v1.0.3/StreamSalvage_1.0.3_x64-setup.exe" download>Download for Windows</a>
+          <a class="cta" id="download" href="https://github.com/jabeer4148-ops/StreamSalvage/releases/download/v1.0.4/StreamSalvage_1.0.4_x64-setup.exe" download>Download for Windows</a>
           <button class="cta secondary" type="button" onclick="handleBuyClick(event)">Buy StreamSalvage - $29</button>
         </div>
         <p class="trust">Local processing · your files never leave your PC · $29 to export</p>
@@ -583,7 +593,7 @@
           <article class="step">
             <div class="step-num">3</div>
             <h3>Preview the repair free</h3>
-            <p>See the result first, then pay $29 to export the full repaired file only when it works.</p>
+            <p>See the result first, then pay $29 to export the full repaired file only when it works. If the file turns out to be mostly empty, the app says so before you buy.</p>
           </article>
         </div>
       </div>
@@ -606,6 +616,26 @@
       </div>
     </section>
 
+    <section aria-labelledby="tested-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="tested-title">Which recordings can it repair?</h2>
+        </div>
+        <p>MP4 and MOV files that were cut off before they were finished, with the help of a short healthy clip from the same recorder. This is what we have tested so far.</p>
+        <table aria-label="Recordings tested with StreamSalvage">
+          <thead><tr><th scope="col">Recorded with</th><th scope="col">What we tested</th></tr></thead>
+          <tbody>
+            <tr><td>OBS Studio</td><td>OBS 33.1, stopped mid-recording as in a power cut. H.264, HEVC and AV1 recordings came back whole. <a href="/guides/fix-corrupted-obs-recording#crash-test">See the crash test</a></td></tr>
+            <tr><td>GoPro</td><td>GoPro's own sample files from the Hero5 to Hero8, Karma, Fusion and Max, with the index removed. Every H.264 frame came back. HEVC and newer models are not tested yet.</td></tr>
+            <tr><td>DJI drones</td><td>One recording from a real crash, 6 minutes of 1080p H.264. It came back whole. Other models are not tested yet.</td></tr>
+            <tr><td>Phones</td><td>One interrupted Xiaomi 14 video in 4K H.264. Everything the phone had saved came back. iPhones are not tested yet.</td></tr>
+            <tr><td>Not supported yet</td><td>Opus and ALAC sound, and cameras other than GoPro that store sensor data between all frames.</td></tr>
+          </tbody>
+        </table>
+        <p>Other recordings may work too. The preview is free, so you can check your own file before you pay.</p>
+      </div>
+    </section>
+
     <section aria-labelledby="guides-title">
       <div class="wrap">
         <div class="section-head"><h2 id="guides-title">Find the right fix for your recording</h2></div>
@@ -618,6 +648,9 @@
           <li><a href="/guides/untrunc-alternative">Compare untrunc with a guided repair app</a></li>
           <li><a href="/guides/gopro-battery-died-recover-footage">GoPro battery died and the last video will not open</a></li>
           <li><a href="/guides/fix-corrupted-phone-video">Phone died while recording a video</a></li>
+          <li><a href="/guides/camera-died-while-recording">Camera died while recording (Sony, Canon, Panasonic)</a></li>
+          <li><a href="/guides/repair-corrupted-drone-video">Drone video corrupted after a crash?</a></li>
+          <li><a href="/guides/screen-recording-corrupted">Screen recording corrupted?</a></li>
           <li><a href="/guides/ffmpeg-invalid-data-found">FFmpeg reports invalid data when opening a recording</a></li>
           <li><a href="/guides/obs-record-mkv-vs-mp4">Choose MKV or Hybrid MP4 for future OBS recordings</a></li>
         </ul>
@@ -649,7 +682,7 @@
           </details>
           <details>
             <summary>Does this work for non-OBS recordings?</summary>
-            <p>Sometimes. Other H.264 and HEVC recordings with AAC sound may be repairable with a matching reference clip, but only PC recordings have been tested. Many phones, drones, and cameras add extra data tracks that can prevent a repair.</p>
+            <p>Sometimes. GoPro files from the Hero5 to Hero8 work in our tests, and so did one crashed DJI drone recording and one Xiaomi 14 video. You need a healthy clip from the same device with the same settings. Other cameras and phones are untested, and some store extra data that prevents a repair. The preview is free, so you can check first.</p>
           </details>
         </div>
       </div>
@@ -665,7 +698,7 @@
         <a href="#faq">FAQ</a>
         <a href="mailto:support@streamsalvage.com">support@streamsalvage.com</a>
       </nav>
-      <p>© 2026 StreamSalvage. Built by a streamer, for streamers.</p>
+      <p>© 2027 StreamSalvage. Built by a streamer, for streamers.</p>
     </div>
   </footer>
   <script>

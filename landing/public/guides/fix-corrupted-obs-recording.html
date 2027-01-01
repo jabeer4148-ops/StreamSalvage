@@ -155,9 +155,9 @@
 
       <p class="eyebrow">OBS recovery guide</p>
       <h1>How to fix a corrupted OBS recording when the MP4 won't play</h1>
-      <p class="meta">Last updated December 24, 2026 · ~6 min read</p>
+      <p class="meta">By Abdul Jabeer Shaik · Updated January 1, 2027 · ~6 min read</p>
 
-      <p class="lead">You finished a long stream, OBS crashed or you ran out of disk space, and now you're staring at an MP4 that refuses to open in any player. The good news: in most OBS-crash cases the video and audio are still inside the file — only the part that tells a player how to read them is missing. This guide explains exactly why that happens and walks through how to repair it on Windows.</p>
+      <p class="lead">If OBS crashed and the MP4 will not play, the video is usually still in the file. Only the index that OBS writes at the very end, the moov atom, is missing. You can rebuild it with a repair tool and a 10-second clip recorded with the same OBS settings. Remuxing or VLC cannot do this for a standard MP4.</p>
 
       <h2>Check the file before choosing a repair</h2>
       <ul>
@@ -203,16 +203,27 @@
         <p><strong>Matching matters.</strong> The closer the reference clip's resolution, frame rate, and encoder are to the original, the higher the chance of a clean repair. StreamSalvage refuses a reference it can tell does not match, rather than producing a broken file.</p>
       </div>
 
-      <h2>Doing it the manual way vs. a one-click tool</h2>
-      <p>The open-source tool <code>untrunc</code> implements this reference-based repair and is free, but it runs from the command line and can be intimidating to build and use. If you'd rather not touch a terminal, a dedicated app does the same thing with drag-and-drop. We compare the two in detail in our <a href="/guides/untrunc-alternative">untrunc alternative guide</a>.</p>
-
-      <table aria-label="Manual untrunc versus StreamSalvage">
-        <thead><tr><th scope="col">Manual (untrunc CLI)</th><th scope="col">StreamSalvage</th></tr></thead>
+      <h2 id="crash-test">What we got back in an OBS crash test</h2>
+      <p>On January 1, 2027 we stopped OBS Studio 33.1 in the middle of recording, together with the helper program that writes the file, as a power cut would. We did this with H.264, HEVC and AV1 on an AMD graphics card and with x264, using up to three AAC or two PCM sound tracks.</p>
+      <table aria-label="OBS 33.1 crash test results">
+        <thead><tr><th scope="col">Recording format</th><th scope="col">After the crash</th></tr></thead>
         <tbody>
-          <tr><td>Build and run from terminal</td><td>Drag and drop</td></tr>
-          <tr><td>Open the output in a player to check it</td><td>Free preview before you pay</td></tr>
-          <tr><td>Local, but technical</td><td>100% local, no command line</td></tr>
-          <tr><td>Free</td><td>$29 one-time to export</td></tr>
+          <tr><td>Standard MP4 and MOV</td><td>No index, so the file would not play. Rebuilt with a reference clip, the whole recording came back.</td></tr>
+          <tr><td>Hybrid MP4 and fragmented MP4</td><td>Kept an index while recording. A stream copy was enough, and only the last second or two was missing.</td></tr>
+        </tbody>
+      </table>
+      <p>These were test recordings on one PC. NVIDIA and Intel encoders were not part of the test, and a damaged disk can lose data that no tool can bring back.</p>
+
+      <h2>Doing it the manual way vs. a one-click tool</h2>
+      <p>The open-source tool <code>untrunc</code> implements this reference-based repair and is free, and its Windows download includes a simple window, so you can try it first. StreamSalvage uses the same method, explains how to make the reference clip, and shows a preview of the result. We compare the two in detail in our <a href="/guides/untrunc-alternative">untrunc alternative guide</a>.</p>
+
+      <table aria-label="untrunc versus StreamSalvage">
+        <thead><tr><th scope="col">untrunc</th><th scope="col">StreamSalvage</th></tr></thead>
+        <tbody>
+          <tr><td>Free and open source</td><td>Free preview, $29 one-time to export</td></tr>
+          <tr><td>Choose both files in a window, or use the command line</td><td>Guided steps, including how to record the reference clip</td></tr>
+          <tr><td>Open the output in a player to check it</td><td>Preview the first 30 seconds before you pay</td></tr>
+          <tr><td>Runs on your own computer</td><td>Runs on your own Windows PC</td></tr>
         </tbody>
       </table>
 
@@ -252,6 +263,7 @@
         <a href="/guides/repair-corrupted-mp4">How to repair a corrupted MP4 file →</a>
         <a href="/guides/untrunc-alternative">A friendlier untrunc alternative for repairing MP4 files →</a>
         <a href="/guides/repair-mp4-without-uploading">How to repair an MP4 without uploading it anywhere →</a>
+        <a href="/guides/screen-recording-corrupted">Screen recording corrupted? →</a>
       </div>
     </div>
   </main>
@@ -265,7 +277,7 @@
         <a href="/#download">Download</a>
         <a href="mailto:support@streamsalvage.com">support@streamsalvage.com</a>
       </nav>
-      <p>© 2026 StreamSalvage. Built by a streamer, for streamers.</p>
+      <p>© 2027 StreamSalvage. Built by a streamer, for streamers.</p>
     </div>
   </footer>
 </body>

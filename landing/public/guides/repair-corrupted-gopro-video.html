@@ -151,7 +151,7 @@
 
       <p class="eyebrow">Device guide</p>
       <h1>GoPro video corrupted? How to repair it — even when SOS repair fails</h1>
-      <p class="meta">Last updated December 24, 2026 · ~6 min read</p>
+      <p class="meta">By Abdul Jabeer Shaik · Updated January 1, 2027 · ~6 min read</p>
 
       <p class="lead">The battery popped out on a hard landing, the card came out too fast, or the camera froze mid-record — and the last MP4 on the card won't play. GoPro footage is usually recoverable, and the first fix doesn't even need a computer.</p>
 
@@ -174,13 +174,13 @@
       <ol>
         <li><strong>Copy the broken MP4 off the card</strong>, plus a healthy clip recorded with the same settings — same resolution and frame rate. Another run from the same session is ideal.</li>
         <li><strong>Try a stream copy:</strong> <code>ffmpeg -i broken.mp4 -c copy fixed.mp4</code>.</li>
-        <li><strong>Rebuild from the reference clip</strong> using the <a href="/guides/repair-mp4-with-reference-file">reference-file method</a> — the healthy clip's structure becomes the template for reconstructing the broken file's missing index.</li>
+        <li><strong>Rebuild from the reference clip</strong> using the <a href="/guides/repair-mp4-with-reference-file">reference-file method</a> — the healthy clip's structure becomes the template for reconstructing the broken file's missing index. The tool must understand <a href="/guides/gopro-battery-died-recover-footage">how GoPro stores its files</a>, as the camera writes sensor data between the frames.</li>
       </ol>
 
       <div class="cta-box">
         <h3>Fix the run the SOS repair couldn't</h3>
         <p>StreamSalvage tries the repair on your own PC using a healthy clip from the same camera. Preview the result free before paying $29.</p>
-        <p class="supports">Check the free preview first: rebuilding a missing index works with H.264 and HEVC (H.265) video and AAC sound, but has only been tested on PC recordings. Many cameras, drones, and phones add extra data tracks that can prevent a repair.</p>
+        <p class="supports">Rebuilding a missing index works with H.264 and HEVC (H.265) video and AAC sound. For GoPro, it was tested on GoPro's own sample files from the Hero5 to Hero8, Karma, Fusion and Max, all H.264, with the index removed. HEVC GoPro files and newer models have not been tested, so check the free preview first.</p>
         <a class="cta" href="/#download">Download StreamSalvage for Windows</a>
       </div>
 
@@ -220,6 +220,7 @@
         <a href="/guides/repair-corrupted-drone-video">Drone video corrupted after a crash? →</a>
         <a href="/guides/error-0xc00d5212">Error 0xc00d5212: missing codec or corruption? →</a>
         <a href="/guides/repair-mp4-with-reference-file">Repair an MP4 with a reference file →</a>
+        <a href="/guides/repair-corrupted-dashcam-video">Dashcam video corrupted after an accident? →</a>
       </div>
     </div>
   </main>
@@ -233,7 +234,7 @@
         <a href="/#download">Download</a>
         <a href="mailto:support@streamsalvage.com">support@streamsalvage.com</a>
       </nav>
-      <p>© 2026 StreamSalvage. Built by a streamer, for streamers.</p>
+      <p>© 2027 StreamSalvage. Built by a streamer, for streamers.</p>
     </div>
   </footer>
 </body>

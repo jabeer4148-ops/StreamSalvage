@@ -9,25 +9,25 @@
   <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-    <title>untrunc: Repair Broken MP4 Files Without the Command Line</title>
-  <meta name="description" content="What is untrunc and how do you use it? How the free MP4 repair tool works, how to run it, and a drag-and-drop alternative with a free preview." />
+    <title>untrunc: How to Repair an MP4 on Windows (With or Without It)</title>
+  <meta name="description" content="untrunc is a free tool that repairs MP4 files cut off by a crash. Where to download the Windows version, how to use it, and what to try if it fails." />
   <link rel="canonical" href="https://www.streamsalvage.com/guides/untrunc-alternative" />
 
   <meta property="og:type" content="article" />
   <meta property="og:url" content="https://www.streamsalvage.com/guides/untrunc-alternative" />
-  <meta property="og:title" content="untrunc: Repair Broken MP4 Files Without the Command Line" />
-  <meta property="og:description" content="How untrunc repairs corrupted MP4 files, and a drag-and-drop alternative that does the same reference-based repair without the command line." />
+  <meta property="og:title" content="untrunc: How to Repair an MP4 on Windows (With or Without It)" />
+  <meta property="og:description" content="untrunc is a free tool that repairs MP4 files cut off by a crash. Where to download the Windows version, how to use it, and what to try if it fails." />
   <meta property="og:site_name" content="StreamSalvage" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="untrunc: Repair Broken MP4 Files Without the Command Line" />
-  <meta name="twitter:description" content="The same reference-based MP4 repair as untrunc, without the command line." />
+  <meta name="twitter:title" content="untrunc: How to Repair an MP4 on Windows (With or Without It)" />
+  <meta name="twitter:description" content="untrunc is a free tool that repairs MP4 files cut off by a crash. Where to download the Windows version, how to use it, and what to try if it fails." />
 
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "TechArticle",
-    "headline": "untrunc: Repair Broken MP4 Files Without the Command Line",
-    "description": "How untrunc repairs corrupted MP4 files, and a drag-and-drop alternative that does the same reference-based repair without the command line.",
+    "headline": "untrunc: How to Repair an MP4 on Windows (With or Without It)",
+    "description": "untrunc is a free tool that repairs MP4 files cut off by a crash. Where to download the Windows version, how to use it, and what to try if it fails.",
     "author": { "@type": "Person", "name": "Abdul Jabeer Shaik" },
     "publisher": { "@type": "Organization", "name": "StreamSalvage", "url": "https://www.streamsalvage.com" },
     "datePublished": "2026-06-13",
@@ -59,17 +59,17 @@
       {
         "@type": "Question",
         "name": "How do I use untrunc?",
-        "acceptedAnswer": { "@type": "Answer", "text": "Install or compile untrunc, then run it from the command line with a healthy reference file and the broken file: 'untrunc good.mp4 broken.mp4'. It writes a repaired copy next to the original. There is no preview, so you confirm success by opening the output." }
+        "acceptedAnswer": { "@type": "Answer", "text": "On Windows, download untrunc_x64.zip from the anthwlock/untrunc releases page on GitHub. Open the window version, choose a healthy video from the same device as the reference, choose the broken file, and start the repair. On the command line it is: untrunc good.mp4 broken.mp4." }
       },
       {
         "@type": "Question",
         "name": "Is there a GUI version of untrunc?",
-        "acceptedAnswer": { "@type": "Answer", "text": "There is a community untrunc-gui project, but it can be hard to build and is no longer actively maintained for newer systems. If you want a maintained drag-and-drop experience, StreamSalvage performs the same reference-based repair with a graphical interface and a free preview." }
+        "acceptedAnswer": { "@type": "Answer", "text": "Yes. The Windows download of anthwlock/untrunc on GitHub includes a version with a simple window, where you choose the reference file and the broken file. It was last updated in December 2026." }
       },
       {
         "@type": "Question",
         "name": "Is untrunc safe to use?",
-        "acceptedAnswer": { "@type": "Answer", "text": "untrunc runs locally and does not upload your files, which makes it safe from a privacy standpoint. The main hurdles are compiling it and using the command line correctly. StreamSalvage keeps the same local-only privacy while removing the build and terminal steps." }
+        "acceptedAnswer": { "@type": "Answer", "text": "untrunc is open source, runs on your own computer and does not upload your files. Download it from its GitHub page rather than from a copy on another site, and work on a copy of your video." }
       },
       {
         "@type": "Question",
@@ -155,10 +155,10 @@
       </nav>
 
       <p class="eyebrow">untrunc guide</p>
-      <h1>untrunc: what it is and how to repair an MP4 without the command line</h1>
-      <p class="meta">Last updated December 24, 2026 · ~5 min read</p>
+      <h1>untrunc: what it is and how to repair an MP4 with it on Windows</h1>
+      <p class="meta">By Abdul Jabeer Shaik · Updated January 1, 2027 · ~5 min read</p>
 
-      <p class="lead">If you've searched for how to fix a truncated or unfinalized MP4, you've probably run into <code>untrunc</code>. It genuinely works — but it's a command-line tool you have to compile yourself, and that stops a lot of people in their tracks. This guide explains what untrunc does, when it's the right choice, and a drag-and-drop alternative that uses the same repair method.</p>
+      <p class="lead">untrunc is a free, open-source tool that repairs MP4 and MOV files cut off by a crash or power loss. It needs a second, healthy video from the same device with the same settings. The <code>anthwlock/untrunc</code> version has a ready-made Windows download with a simple window, so you do not need the command line.</p>
 
       <h2>What untrunc actually does</h2>
       <p>untrunc is a free, open-source tool that repairs MP4 and MOV files whose <strong>moov atom</strong> — the index a player needs to read the file — was never written. This is exactly what happens when a recorder like OBS crashes before finalizing a recording.</p>
@@ -168,44 +168,41 @@
       </div>
 
       <h2>How to use untrunc, step by step</h2>
-      <p>If you want to run untrunc yourself, the process looks like this:</p>
       <ol>
-        <li><strong>Get untrunc.</strong> On Linux/macOS you compile it from source (the <code>anthwlock/untrunc</code> fork is the most current); on Windows most people use an unofficial pre-built binary or run it under WSL.</li>
-        <li><strong>Find a reference file.</strong> You need a healthy video recorded by the same device/app at the same settings as the broken one — it supplies the working <code>moov atom</code>.</li>
-        <li><strong>Run the command.</strong> Point untrunc at the reference and the broken file: <code>untrunc good.mp4 broken.mp4</code>. It writes a new <code>broken_fixed.mp4</code> next to the original.</li>
-        <li><strong>Check the result.</strong> Open the output and confirm video and audio play in sync — there's no preview, so this is trial and error.</li>
+        <li><strong>Get untrunc.</strong> On Windows, download <code>untrunc_x64.zip</code> from the <a href="https://github.com/anthwlock/untrunc/releases/latest">anthwlock/untrunc releases page</a> and unpack it. On Linux you build it with the steps in its <a href="https://github.com/anthwlock/untrunc#readme">README</a>.</li>
+        <li><strong>Copy the broken file.</strong> Work on the copy and keep the original untouched.</li>
+        <li><strong>Find a reference file.</strong> You need a healthy video recorded by the same device or app with the same settings as the broken one.</li>
+        <li><strong>Run the repair.</strong> Open the window version and choose both files, or use the command line: <code>untrunc good.mp4 broken.mp4</code>.</li>
+        <li><strong>Check the result.</strong> Play the start, middle and end of the new file, and check that picture and sound stay together.</li>
       </ol>
-      <p>That's the whole tool. When it works, it works well — but every step above is a place non-technical users get stuck, which is the gap the rest of this guide covers.</p>
 
-      <h2>Where untrunc gets hard</h2>
-      <p>The repair logic is solid; the friction is everything around it:</p>
+      <h2>When untrunc does not work</h2>
       <ul>
-        <li><strong>You have to build it.</strong> There's no official installer for most platforms — you compile from source or hunt for an unofficial binary.</li>
-        <li><strong>It's command-line only.</strong> You pass the reference and broken file as terminal arguments, with no visual feedback.</li>
-        <li><strong>The GUI fork is unmaintained.</strong> The community <code>untrunc-gui</code> exists but is difficult to get running on current systems.</li>
-        <li><strong>No preview.</strong> You don't know whether the repair worked until you open the output and hope.</li>
+        <li><strong>The reference does not match.</strong> Record a new clip with the same resolution, frame rate, encoder and sound settings.</li>
+        <li><strong>The file is empty.</strong> A file of 0 bytes, or one filled with zeros, has no video to rebuild.</li>
+        <li><strong>The format is unusual.</strong> Its README notes that certain cases need a specific FFmpeg version. Another tool may read your file where one fails, so it is worth trying more than one.</li>
       </ul>
-      <p>For a developer comfortable in a terminal, none of this is a dealbreaker. For a streamer who just wants their VOD back, it's a wall.</p>
 
       <h2>untrunc vs. StreamSalvage at a glance</h2>
       <table aria-label="untrunc compared with StreamSalvage">
-        <thead><tr><th scope="col">untrunc (CLI)</th><th scope="col">StreamSalvage</th></tr></thead>
+        <thead><tr><th scope="col">untrunc</th><th scope="col">StreamSalvage</th></tr></thead>
         <tbody>
-          <tr><td>Compile from source</td><td>Download and run</td></tr>
-          <tr><td>Terminal commands</td><td>Drag and drop</td></tr>
-          <tr><td>No repair preview</td><td>Free preview before you pay</td></tr>
-          <tr><td>Manual reference setup</td><td>Guided 10-second reference clip</td></tr>
-          <tr><td>Local &amp; private</td><td>Local &amp; private</td></tr>
-          <tr><td>Free</td><td>$29 one-time to export</td></tr>
+          <tr><td>Free and open source</td><td>Free preview, $29 one-time to export</td></tr>
+          <tr><td>Windows download, or build it on Linux</td><td>Windows only, with an installer</td></tr>
+          <tr><td>Window version or command line</td><td>Guided steps with drag and drop</td></tr>
+          <tr><td>You find or make the reference clip</td><td>Explains how to record a 10-second reference clip</td></tr>
+          <tr><td>Open the output to see if it worked</td><td>Checks that the result plays, and refuses a clip it can tell does not match</td></tr>
+          <tr><td>Files stay on your computer</td><td>Files stay on your computer</td></tr>
+          <tr><td>Help from the GitHub community</td><td>Email support, full refund if it does not work</td></tr>
         </tbody>
       </table>
 
       <h2>Which one should you use?</h2>
-      <p><strong>Use untrunc</strong> if you're technical, comfortable building software, and don't mind the command line — it's free and it works.</p>
-      <p><strong>Use StreamSalvage</strong> if you'd rather drop in your file, follow a guided prompt to record the reference clip, and see the repaired result before paying anything. It performs the same reference-based repair, stays 100% local so your footage never uploads, and skips the build-and-terminal steps entirely.</p>
+      <p><strong>Try untrunc first</strong> if you are happy to pick the files and judge the result yourself. It is free and actively maintained.</p>
+      <p><strong>Use StreamSalvage</strong> if you want each step explained, a preview before you decide, and someone to email when a file will not repair. It uses the same reference-clip method and also works entirely on your own PC.</p>
 
       <div class="cta-box">
-        <h3>Same repair, no command line</h3>
+        <h3>Want a guided repair instead?</h3>
         <p>Drop in your broken MP4, record a quick reference clip with the guided steps, and preview the repair for free. Pay $29 only if it works.</p>
         <p class="supports">Rebuilding a missing index works with H.264, HEVC (H.265) and AV1 video and AAC sound. Uncompressed (PCM) sound works with H.264 and HEVC. Opus and ALAC sound are not supported yet.</p>
         <a class="cta" href="/#download">Download StreamSalvage for Windows</a>
@@ -219,15 +216,15 @@
         </details>
         <details>
           <summary>How do I use untrunc?</summary>
-          <p>Install or compile untrunc, then run it from the command line with a healthy reference file and the broken file: <code>untrunc good.mp4 broken.mp4</code>. It writes a repaired copy next to the original. There is no preview, so you confirm success by opening the output.</p>
+          <p>On Windows, download untrunc_x64.zip from the anthwlock/untrunc releases page on GitHub. Open the window version, choose a healthy video from the same device as the reference, choose the broken file, and start the repair. On the command line it is: <code>untrunc good.mp4 broken.mp4</code>.</p>
         </details>
         <details>
           <summary>Is there a GUI version of untrunc?</summary>
-          <p>There is a community untrunc-gui project, but it can be hard to build and is no longer actively maintained for newer systems. If you want a maintained drag-and-drop experience, StreamSalvage performs the same reference-based repair with a graphical interface and a free preview.</p>
+          <p>Yes. The Windows download of anthwlock/untrunc on GitHub includes a version with a simple window, where you choose the reference file and the broken file. It was last updated in December 2026.</p>
         </details>
         <details>
           <summary>Is untrunc safe to use?</summary>
-          <p>untrunc runs locally and does not upload your files, which makes it safe from a privacy standpoint. The main hurdles are compiling it and using the command line correctly. StreamSalvage keeps the same local-only privacy while removing the build and terminal steps.</p>
+          <p>untrunc is open source, runs on your own computer and does not upload your files. Download it from its GitHub page rather than from a copy on another site, and work on a copy of your video.</p>
         </details>
         <details>
           <summary>Do untrunc and StreamSalvage repair files the same way?</summary>
@@ -253,7 +250,7 @@
         <a href="/#download">Download</a>
         <a href="mailto:support@streamsalvage.com">support@streamsalvage.com</a>
       </nav>
-      <p>© 2026 StreamSalvage. Built by a streamer, for streamers.</p>
+      <p>© 2027 StreamSalvage. Built by a streamer, for streamers.</p>
     </div>
   </footer>
 </body>

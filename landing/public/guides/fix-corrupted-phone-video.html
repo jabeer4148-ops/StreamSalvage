@@ -174,6 +174,8 @@
       <p class="meta">By Abdul Jabeer Shaik · Updated January 1, 2027</p>
       <p class="lead"><strong>Sometimes the video is saved, but not always.</strong> A phone finishes a video file when recording stops. If the battery dies first, the clip may be complete, saved but unplayable, or missing. Charge and restart your phone, then check whether the original video exists and plays. A missing clip, an incomplete download, and an unplayable recording need different fixes. Keep the original file and avoid deleting the recording app while you investigate.</p>
       <div class="callout"><p><strong>Quick check:</strong> if the video plays on the phone but fails on your computer, try transferring the original again. If it is missing everywhere, look for a saved or backed-up copy first. Repair tools need an existing file with media data.</p></div>
+      <h2>If your phone dies while recording, does it save the video?</h2>
+      <p>Not reliably. A phone writes the video to storage while it records, but only finishes the file when recording stops. If the battery dies first, you may find a complete video, a file that will not play, or nothing at all. iPhone and Android can both end up with any of the three.</p>
       <h2>My iPhone died while recording a video: what should I check?</h2>
       <ol>
         <li>With the phone charged, reopen Photos and the app you used to record. Check whether a clip was saved and whether it plays.</li>
@@ -193,6 +195,8 @@
         <tr><td>0-byte file</td><td>Find another copy; that file contains no video to repair.</td></tr>
         <tr><td>Non-empty MP4 fails in multiple players after a crash</td><td>Preserve a copy and consider reference-assisted repair.</td></tr>
       </tbody></table>
+      <h2>Why a large file may contain only a few seconds</h2>
+      <p>File size does not tell you how much video was saved. Some phones reserve space ahead of the recording and fill it as they go. We tested an interrupted 4K video from a Xiaomi 14 that was 222 MB in size, but only the first 12 MB held any data. The rest was empty, so about 2 seconds of video could be recovered and no tool could find more.</p>
       <h2>Try local repair for an existing corrupted MP4</h2>
       <ol>
         <li>Copy the original to a computer and make a working duplicate. Keep the original phone copy where possible.</li>
@@ -201,7 +205,7 @@
         <li>Check the output's duration, picture, sound, and sync at several points before relying on it.</li>
       </ol>
       <p>A reference can help interpret surviving media. It cannot restore missing frames, and phones can produce different formats even with similar settings. Do not rename a MOV to MP4 and assume it has been converted. See <a href="/guides/repair-mp4-with-reference-file">reference-file matching</a> and <a href="/guides/moov-atom-not-found">missing MP4 metadata</a>.</p>
-      <div class="cta-box"><h3>Repair a copy on your Windows PC</h3><p>StreamSalvage can attempt local MP4 repair with a matching reference. Preview the result free; export costs $29 once. It is a Windows app, so transfer your files to a Windows computer first. Recovery is not guaranteed.</p><p class="supports">Check the free preview first: rebuilding a missing index works with H.264 and HEVC (H.265) video and AAC sound, but has only been tested on PC recordings. Many cameras, drones, and phones add extra data tracks that can prevent a repair.</p><a class="cta" href="/#download">Try StreamSalvage on Windows</a></div>
+      <div class="cta-box"><h3>Repair a copy on your Windows PC</h3><p>StreamSalvage can attempt local MP4 repair with a matching reference. Preview the result free; export costs $29 once. It is a Windows app, so transfer your files to a Windows computer first. Recovery is not guaranteed.</p><p class="supports">Rebuilding a missing index works with H.264 and HEVC (H.265) video and AAC sound. Among phones, it was tested on one interrupted Xiaomi 14 video only. iPhones and other phones are untested, so check the free preview first.</p><a class="cta" href="/#download">Try StreamSalvage on Windows</a></div>
       <h2>When to stop trying container repair</h2>
       <p>If there is no saved file, the file is empty, or storage is failing, repeating MP4 repairs will not create the missing media. Preserve remaining copies and consider device-specific recovery advice. For future recordings, start with sufficient charge and storage, test a short clip, and back up important completed videos.</p>
       <h2>Frequently asked questions</h2>
@@ -217,6 +221,8 @@
         <a href="/guides/repair-mp4-without-uploading">Repair an MP4 without uploading it →</a>
         <a href="/guides/repair-mp4-with-reference-file">Repair an MP4 with a reference file →</a>
         <a href="/guides/error-0xc00d36c4">Error 0xc00d36c4 explained →</a>
+        <a href="/guides/how-to-uncorrupt-a-mp4">How to uncorrupt an MP4 →</a>
+        <a href="/guides/repair-corrupted-drone-video">Drone video corrupted after a crash? →</a>
       </div>
     </div>
   </main>
@@ -230,7 +236,7 @@
         <a href="/#download">Download</a>
         <a href="mailto:support@streamsalvage.com">support@streamsalvage.com</a>
       </nav>
-      <p>© 2026 StreamSalvage. Built by a streamer, for streamers.</p>
+      <p>© 2027 StreamSalvage. Built by a streamer, for streamers.</p>
     </div>
   </footer>
 </body>
