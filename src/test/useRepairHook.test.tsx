@@ -318,17 +318,26 @@ describe('useRepair hook', () => {
     expect(result.current.state.licenseValid).toBe(false);
   });
 
-  test('checkLicense: exception from validateLicense returns false', async () => {
+  test('checkLicense: a failed check is reported as such, not as an invalid key', async () => {
     mockValidate.mockRejectedValue(new Error('Network'));
     const { result } = renderHook(() => useRepair());
 
-    let valid: boolean | undefined;
     await act(async () => {
-      valid = await result.current.checkLicense('ANY-KEY');
+      await expect(result.current.checkLicense('ANY-KEY')).rejects.toThrow('Network');
     });
 
-    expect(valid).toBe(false);
     expect(result.current.state.licenseValid).toBe(false);
+    expect(mockSaveStoredLicense).not.toHaveBeenCalled();
+  });
+
+  test('startup: keeps and trusts the stored license when the server cannot be reached', async () => {
+    mockGetStoredLicense.mockResolvedValue('PAID-KEY');
+    mockValidate.mockRejectedValue(new Error('Network'));
+
+    const { result } = renderHook(() => useRepair());
+
+    await waitFor(() => expect(result.current.state.licenseValid).toBe(true));
+    expect(mockClearStoredLicense).not.toHaveBeenCalled();
   });
 
   // ── previewFile ───────────────────────────────────────────────────────

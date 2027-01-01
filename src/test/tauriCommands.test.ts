@@ -98,12 +98,10 @@ describe('tauriCommands', () => {
     expect(result).toBe(true);
   });
 
-  test('validateLicense returns false on invoke failure (does not throw)', async () => {
+  test('validateLicense passes on a failed check instead of calling the key invalid', async () => {
     mockInvoke.mockRejectedValue(new Error('Network error'));
 
-    const result = await validateLicense('SOME-KEY');
-
-    expect(result).toBe(false);
+    await expect(validateLicense('SOME-KEY')).rejects.toThrow('Network error');
   });
 
   test('validateLicense returns false when API returns false', async () => {

@@ -148,7 +148,9 @@ export function useRepair() {
         const storedLicense = await getStoredLicense();
         if (!storedLicense || cancelled) return;
 
-        const valid = await validateLicense(storedLicense);
+        // A key is only stored after the server accepted it, so when the
+        // server cannot be reached, keep trusting it.
+        const valid = await validateLicense(storedLicense).catch(() => true);
         if (cancelled) return;
 
         if (valid) {
@@ -196,15 +198,15 @@ export function useRepair() {
 
     let simulatedProgress = 0;
     const progressMessages = [
-      { at: 3, text: 'Launching FFmpeg repair process...' },
-      { at: 30, text: 'Reading damaged MP4 container...' },
+      { at: 3, text: 'Starting the repair...' },
+      { at: 30, text: 'Reading the damaged recording...' },
       {
         at: 60,
         text: state.hasReferenceFile
-          ? 'Applying reference file stream map...'
+          ? 'Rebuilding from the reference file...'
           : 'Attempting stream copy recovery...',
       },
-      { at: 90, text: 'Waiting for FFmpeg to finish...' },
+      { at: 90, text: 'Finishing the repaired file...' },
     ];
     const emittedMessages = new Set<number>();
     const interval = setInterval(() => {
@@ -275,20 +277,14 @@ export function useRepair() {
   }, []);
 
   const checkLicense = useCallback(async (key: string): Promise<boolean> => {
-    try {
-      const valid = await validateLicense(key);
-      if (valid) {
-        await saveStoredLicense(key);
-        dispatch({ type: 'LICENSE_VALID', key });
-      } else {
-        dispatch({ type: 'LICENSE_INVALID' });
-      }
-      return valid;
-    } catch (err) {
-      console.error('License check failed:', err);
+    const valid = await validateLicense(key);
+    if (valid) {
+      await saveStoredLicense(key);
+      dispatch({ type: 'LICENSE_VALID', key });
+    } else {
       dispatch({ type: 'LICENSE_INVALID' });
-      return false;
     }
+    return valid;
   }, []);
 
   const changeLicense = useCallback(async () => {

@@ -77,13 +77,10 @@ export async function repairWithReference(
   }
 }
 
+// Throws when the check itself failed (offline, server fault). Callers must not
+// treat that as an invalid key.
 export async function validateLicense(licenseKey: string): Promise<boolean> {
-  try {
-    return await invoke<boolean>('validate_license', { licenseKey });
-  } catch (err) {
-    console.error('validate_license failed:', err);
-    return false;
-  }
+  return invoke<boolean>('validate_license', { licenseKey });
 }
 
 export async function getStoredLicense(): Promise<string | null> {

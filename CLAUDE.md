@@ -20,6 +20,7 @@ src/                      React frontend
     ExportPanel.tsx        Save + license validation UI
 
 src-tauri/src/main.rs     Rust backend — all 9 Tauri commands
+src-tauri/src/rebuild/    Index rebuilder: mod (scan + write), mp4 (boxes), h264, aac (exact frame lengths), aac_tables
 src-tauri/tauri.conf.json App config (780×620 fixed window, ffmpeg sidecar)
 ```
 
@@ -27,16 +28,17 @@ src-tauri/tauri.conf.json App config (780×620 fixed window, ffmpeg sidecar)
 
 `broken` → `reference` → `repairing` → `preview` → `export`
 
-- **No reference**: FFmpeg stream copy (`-c copy -avoid_negative_ts make_zero`) — ~40% success
-- **With reference**: 3-step — stream copy, probe reference streams, re-mux broken data using reference container — ~85% success
+- **No reference**: FFmpeg stream copy (`-c copy -avoid_negative_ts make_zero`). Only works when the file still has its index (`moov`); a crashed standard MP4 has none, and the app then asks for a reference.
+- **With reference**: stream copy if the index survived, otherwise `rebuild::rebuild_index` walks the `mdat`, recognises each H.264 and AAC-LC frame, and writes a new index using the reference's track descriptions. `rebuild::check_decodes` then decodes the start of the result, so a mismatched reference is an error, not a broken file.
+- **Not supported**: HEVC, AV1, PCM or Opus sound, and cameras that interleave telemetry tracks. The site says so on every guide with a download button (`landing/test/guides.test.mjs` checks this). Do not quote success percentages; none were ever measured.
 
 ### Tauri commands (Rust → frontend)
 
 | Command | Purpose |
 |---|---|
 | `repair_no_reference` | FFmpeg stream copy, single attempt |
-| `repair_with_reference` | 3-step reference-guided repair |
-| `validate_license` | POST `{ licenseKey }` to `https://streamsalvage.com/api/validate-license` |
+| `repair_with_reference` | Stream copy, else index rebuild from the reference |
+| `validate_license` | POST `{ licenseKey }` to `https://streamsalvage.com/api/validate-license`. Errors when the server fails or is unreachable; only a clear `valid: false` returns false, because startup deletes the stored key on false |
 | `get_stored_license` / `save_stored_license` / `clear_stored_license` | Read / write / delete `%APPDATA%\StreamSalvage\license.json` |
 | `open_file_in_player` | `cmd /c start` on Windows (the UI only ever passes the 30 s preview clip) |
 | `save_repaired_file` | `std::fs::copy` from the work folder to the user's destination; refuses without a stored license |
@@ -46,6 +48,8 @@ src-tauri/tauri.conf.json App config (780×620 fixed window, ffmpeg sidecar)
 
 - Payments: Stripe Checkout from the landing site (`landing/pages/api/create-checkout.js`). The Stripe webhook (`api/webhook.js`) generates a `SS-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX` key, stores it in Upstash Redis and emails it via Brevo. The app validates keys against `api/validate-license.js`. No payment secrets are compiled into the app; `STREAMSALVAGE_LICENSE_API_URL` (build time) can override the endpoint. Debug builds without it accept any `TEST-` key.
 - The Stripe account is shared with other products, and the webhook is sent every `checkout.session.completed` on it. It only issues a key when `session.metadata.product === 'StreamSalvage'` (set in `create-checkout.js`) — do not remove that check. If the Brevo email fails the webhook returns 500 so Stripe retries, and the retry re-sends the same key (`session:{id}` → key, `emailed:{id}` marks it sent). The success page also shows the key via `api/session-license.js`. Landing tests: `npm test` in `landing/`.
+- Checkout is paused: `CHECKOUT_PAUSED` in `landing/pages/api/create-checkout.js` returns 503, and the home page shows a note instead of the Buy button. To resume, set it to false, restore the button and `handleBuyClick` in `public/index.html`, and delete `test/checkout-paused.test.mjs`.
+- Upstash archives a free database after about two weeks without use, which breaks license validation (it did from June to December 2026). `api/health.js` runs daily by Vercel cron, writes one key to keep the database active, and emails support if that fails. Do not remove the cron.
 - Site analytics are first-party and deliberately minimal, because they share the Redis quota with license validation: `public/t.js` (injected into the static pages by `pages/[[...path]].js`; `public/index.html` and `public/guides/index.html` carry the tag inline because Vercel serves those two statically) reports only a visit, a download click and a Buy click to `api/track.js`, which bumps daily counters (`stats:YYYY-MM-DD`, see `lib/stats.js`) — 4 Redis commands per visit, 2 per click, capped at 500 events a day per server instance. `checkout_created` and `purchase` are counted server-side. No cookies or visitor ids. Report: `npm run stats` in `landing/`. Do not add per-page-view events.
 - Visitors who are not on Windows (phones, Macs) see an "email me the download link" form in the home page hero (`public/index.html`; every guide's download button points at `/#download`). `api/email-link.js` sends one Brevo email with `https://www.streamsalvage.com/?utm_source=email-link#download` and counts `email_link`. It is not a mailing list: the address is never stored, only a one-day SHA-256 key (`emaillink:{hash}`) that stops repeat sends. Because anyone can type any address, it has a honeypot field, a same-site check and a cap of 30 sends a day per server instance (`lib/rateLimit.js`) — keep those. 2 Redis commands per send.
 - Repairs are written to the private work folder (`app_local_data_dir()/work/{stem}_recovered.mp4`), never next to the broken file. On success FFmpeg also cuts `{stem}_recovered_preview.mp4` (`-t 30 -c copy`); that clip is the free preview. The full file only reaches the user via `save_repaired_file` after license validation. This is the paywall — do not reintroduce writing next to the input.

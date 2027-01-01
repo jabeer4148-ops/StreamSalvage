@@ -23,9 +23,9 @@ export function NoReferenceWarning({ onSkip, onUndo, skipped }: Props) {
       {skipped && (
         <div className="px-4 py-3 bg-amber-50 border-t border-amber-200">
           <p className="text-xs text-amber-700 leading-relaxed">
-            Without a reference file, recovery uses FFmpeg stream repair - success rate ~40%.
-            With a reference file, success rate rises to ~85%. We strongly recommend creating
-            one first (10 seconds in OBS).
+            If the recording was cut off by a crash or power loss, it can only be repaired with a
+            reference file. Without one, only files that still have their playback index can be
+            fixed. Creating one takes 10 seconds in OBS.
           </p>
         </div>
       )}

@@ -38,6 +38,6 @@ The following assumptions were made where code alone was insufficient:
 - Rust backend: `src-tauri/src/main.rs`
 - Types: `src/types/index.ts`
 
-**Repair success rates:** ~40% without reference file · ~85% with reference file
+**What it repairs:** MP4 recordings with H.264 video and AAC sound. If a crash left the file without an index, a short reference clip is needed. HEVC and AV1 are not supported yet.
 
 **Price:** $29 one-time via Stripe Checkout on [streamsalvage.com](https://www.streamsalvage.com/#download)

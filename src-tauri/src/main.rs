@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod rebuild;
+
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -239,7 +241,90 @@ fn generate_output_path(input: &Path, work_dir: &Path) -> PathBuf {
     base // fallback — overwrites only if 99 copies somehow already exist
 }
 
-/// Attempt 1: FFmpeg stream copy (no reference file needed, ~40% success)
+/// Run one FFmpeg pass from `broken` to `output`, logging what it said.
+fn ffmpeg_pass(
+    ffmpeg: &Path,
+    input_options: &[&str],
+    broken: &Path,
+    output: &Path,
+    log: &mut Vec<String>,
+) -> Result<bool, String> {
+    let result = Command::new(ffmpeg)
+        .arg("-y")
+        .args(input_options)
+        .arg("-i")
+        .arg(broken)
+        .args(["-map", "0:v?", "-map", "0:a?", "-c", "copy"])
+        .args(["-avoid_negative_ts", "make_zero", "-movflags", "+faststart"])
+        .arg(output)
+        .output()
+        .map_err(|e| format!("Failed to run FFmpeg: {}", e))?;
+    let stderr = String::from_utf8_lossy(&result.stderr).to_string();
+    if !stderr.trim().is_empty() {
+        log.push(stderr);
+    }
+    Ok(result.status.success() && output_is_valid(output))
+}
+
+/// Repair `broken` into `output` with the help of a healthy recording.
+///
+/// FFmpeg can only copy out of a file that still has its index. A crash
+/// usually leaves none, and then the index has to be rebuilt.
+fn repair_from_reference(
+    ffmpeg: &Path,
+    broken: &Path,
+    reference: &Path,
+    output: &Path,
+    log: &mut Vec<String>,
+) -> Result<(), String> {
+    if rebuild::index_is_missing(broken) {
+        log.push("The recording has no index: it was cut off before being finished.".to_string());
+    } else {
+        log.push("Copying the readable video and sound...".to_string());
+        if ffmpeg_pass(ffmpeg, &[], broken, output, log)? {
+            log.push("Stream copy succeeded.".to_string());
+            return Ok(());
+        }
+        log.push("Trying again, ignoring damaged parts...".to_string());
+        let lenient = ["-fflags", "+genpts", "-err_detect", "ignore_err"];
+        if ffmpeg_pass(ffmpeg, &lenient, broken, output, log)? {
+            log.push("Fallback recovery succeeded.".to_string());
+            return Ok(());
+        }
+    }
+
+    log.push("Rebuilding the index from the reference file...".to_string());
+    let report = rebuild::rebuild_index(broken, reference, output)
+        .and_then(|report| rebuild::check_decodes(ffmpeg, output).map(|_| report))
+        .map_err(|error| {
+            let _ = std::fs::remove_file(output);
+            log.push(error.clone());
+            error
+        })?;
+    log.push(format!(
+        "Rebuilt {} video frames and {} sound frames ({:.0} seconds).",
+        report.video_frames, report.audio_frames, report.seconds
+    ));
+    if report.skipped_bytes > 0 {
+        log.push(format!("Skipped {} KB of damaged data.", report.skipped_bytes / 1024 + 1));
+    }
+    Ok(())
+}
+
+/// What the license server's answer means. Only a clear "not valid" counts as
+/// one: a server fault must never cost a paying customer their saved key.
+fn license_verdict(status: u16, body: &str) -> Result<bool, String> {
+    if !(200..300).contains(&status) {
+        return Err(format!("The license server had a problem (HTTP {}).", status));
+    }
+    serde_json::from_str::<serde_json::Value>(body)
+        .ok()
+        .and_then(|json| json["valid"].as_bool())
+        .ok_or_else(|| "The license server sent an unexpected answer.".to_string())
+}
+
+/// Without a reference file: FFmpeg stream copy. Works only when the file still
+/// has its index.
 /// ffmpeg -i broken.mp4 -c copy -avoid_negative_ts make_zero output.mp4
 #[tauri::command]
 async fn repair_no_reference(
@@ -248,7 +333,6 @@ async fn repair_no_reference(
 ) -> Result<RepairResult, String> {
     let mut log = vec![];
     log.push("Starting FFmpeg stream recovery (no reference file)...".to_string());
-    log.push("Note: success rate ~40% without reference file.".to_string());
 
     if !Path::new(&broken_path).exists() {
         log.push("File not found.".to_string());
@@ -332,13 +416,19 @@ async fn repair_no_reference(
             output_path: None,
             preview_path: None,
             log,
-            error: Some("FFmpeg stream copy could not recover this file.".to_string()),
+            error: Some(if rebuild::index_is_missing(Path::new(&broken_path)) {
+                "This recording was cut off before it was finished, so it can only be repaired \
+                 with a reference file. Record a short clip with the same settings and try again."
+                    .to_string()
+            } else {
+                "FFmpeg stream copy could not recover this file.".to_string()
+            }),
         })
     }
 }
 
-/// Attempt 2: FFmpeg with reference file (moov atom reconstruction, ~85% success)
-/// Strategy: extract stream info from reference, rebuild broken file structure
+/// With a reference file: stream copy when the index survived, otherwise
+/// rebuild the index (see `rebuild`).
 #[tauri::command]
 async fn repair_with_reference(
     app: tauri::AppHandle,
@@ -430,134 +520,30 @@ async fn repair_with_reference(
     let work = work_dir(&app)?;
     let output = generate_output_path(Path::new(&broken_path), &work);
 
-    // Step 1: try direct stream copy first (fastest)
-    log.push("Step 1/3: Attempting stream copy...".to_string());
-    let step1 = Command::new(&ffmpeg)
-        .args([
-            "-y",
-            "-i",
-            &broken_path,
-            "-c",
-            "copy",
-            "-avoid_negative_ts",
-            "make_zero",
-            "-movflags",
-            "+faststart",
-            output.to_str().unwrap_or_default(),
-        ])
-        .output()
-        .map_err(|e| format!("FFmpeg error: {}", e))?;
-
-    let stderr = String::from_utf8_lossy(&step1.stderr).to_string();
-    if !stderr.trim().is_empty() {
-        log.push(stderr);
-    }
-
-    if step1.status.success() && output_is_valid(&output) {
-        log.push("Stream copy succeeded.".to_string());
-        let preview = make_preview(&ffmpeg, &output, &mut log);
-        return Ok(RepairResult {
-            success: true,
-            output_path: Some(output.to_string_lossy().to_string()),
-            preview_path: preview.as_ref().map(|p| p.to_string_lossy().to_string()),
-            log,
-            error: None,
-        });
-    }
-
-    // Step 2: Use reference file container information to re-map the broken streams.
-    log.push("Step 2/3: Re-mapping broken streams with reference container info...".to_string());
-    let step2 = Command::new(&ffmpeg)
-        .args([
-            "-y",
-            "-i",
-            &reference_path,
-            "-i",
-            &broken_path,
-            "-map",
-            "1:v?",
-            "-map",
-            "1:a?",
-            "-c",
-            "copy",
-            "-avoid_negative_ts",
-            "make_zero",
-            "-movflags",
-            "+faststart",
-            output.to_str().unwrap_or_default(),
-        ])
-        .output()
-        .map_err(|e| format!("FFmpeg remap error: {}", e))?;
-
-    let stderr = String::from_utf8_lossy(&step2.stderr).to_string();
-    if !stderr.trim().is_empty() {
-        log.push(stderr);
-    }
-
-    if step2.status.success() && output_is_valid(&output) {
-        log.push("Reference remap succeeded.".to_string());
-        let preview = make_preview(&ffmpeg, &output, &mut log);
-        return Ok(RepairResult {
-            success: true,
-            output_path: Some(output.to_string_lossy().to_string()),
-            preview_path: preview.as_ref().map(|p| p.to_string_lossy().to_string()),
-            log,
-            error: None,
-        });
-    }
-
-    // Step 3: Fallback repair pass that ignores decode errors and regenerates timestamps.
-    log.push("Step 3/3: Running fallback recovery pass...".to_string());
-    let step3 = Command::new(&ffmpeg)
-        .args([
-            "-y",
-            "-fflags",
-            "+genpts",
-            "-err_detect",
-            "ignore_err",
-            "-i",
-            &broken_path,
-            "-map",
-            "0:v?",
-            "-map",
-            "0:a?",
-            "-c",
-            "copy",
-            "-avoid_negative_ts",
-            "make_zero",
-            "-movflags",
-            "+faststart",
-            output.to_str().unwrap_or_default(),
-        ])
-        .output()
-        .map_err(|e| format!("FFmpeg fallback error: {}", e))?;
-
-    let stderr = String::from_utf8_lossy(&step3.stderr).to_string();
-    if !stderr.trim().is_empty() {
-        log.push(stderr);
-    }
-
-    if step3.status.success() && output_is_valid(&output) {
-        log.push("Fallback recovery succeeded.".to_string());
-        let preview = make_preview(&ffmpeg, &output, &mut log);
-        Ok(RepairResult {
-            success: true,
-            output_path: Some(output.to_string_lossy().to_string()),
-            preview_path: preview.as_ref().map(|p| p.to_string_lossy().to_string()),
-            log,
-            error: None,
-        })
-    } else {
-        Ok(RepairResult {
+    match repair_from_reference(
+        &ffmpeg,
+        Path::new(&broken_path),
+        Path::new(&reference_path),
+        &output,
+        &mut log,
+    ) {
+        Ok(()) => {
+            let preview = make_preview(&ffmpeg, &output, &mut log);
+            Ok(RepairResult {
+                success: true,
+                output_path: Some(output.to_string_lossy().to_string()),
+                preview_path: preview.as_ref().map(|p| p.to_string_lossy().to_string()),
+                log,
+                error: None,
+            })
+        }
+        Err(error) => Ok(RepairResult {
             success: false,
             output_path: None,
             preview_path: None,
             log,
-            error: Some(
-                "Could not reconstruct file. The recording may be too severely corrupted."
-                    .to_string(),
-            ),
-        })
+            error: Some(error),
+        }),
     }
 }
 
@@ -592,16 +578,12 @@ async fn validate_license(license_key: String) -> Result<bool, String> {
         .await
         .map_err(|e| format!("Network error: {}", e))?;
 
-    if !response.status().is_success() {
-        return Ok(false);
-    }
-
-    let json: serde_json::Value = response
-        .json()
+    let status = response.status().as_u16();
+    let body = response
+        .text()
         .await
-        .map_err(|e| format!("Response parse error: {}", e))?;
-
-    Ok(json["valid"].as_bool().unwrap_or(false))
+        .map_err(|e| format!("Network error: {}", e))?;
+    license_verdict(status, &body)
 }
 
 #[tauri::command]
@@ -1150,5 +1132,80 @@ mod tests {
 
         assert!(!path.exists(), "license.json should be removed");
         assert_eq!(read_license_file(&path).unwrap(), None);
+    }
+
+    // ── Repair with a reference, on real recordings ───────────────────────
+
+    fn bundled_ffmpeg() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("binaries/ffmpeg-x86_64-pc-windows-msvc.exe")
+    }
+
+    fn demo(name: &str) -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../demo-media").join(name)
+    }
+
+    fn repair(broken: &Path, reference: &Path) -> Result<(), String> {
+        let dir = tempfile::tempdir().unwrap();
+        let output = dir.path().join("out.mp4");
+        repair_from_reference(&bundled_ffmpeg(), broken, reference, &output, &mut vec![])?;
+        assert!(output_is_valid(&output));
+        rebuild::check_decodes(&bundled_ffmpeg(), &output)
+    }
+
+    /// The demo recording without its index, as if the PC had lost power.
+    fn without_index(dir: &Path) -> PathBuf {
+        let data = std::fs::read(demo("demo_reference.mp4")).unwrap();
+        let mdat = data.windows(4).position(|w| w == b"mdat").unwrap();
+        let mut broken = b"\0\0\0\x10ftypisom\0\0\0\0\0\0\0\0mdat".to_vec();
+        broken.extend(&data[mdat + 4..mdat + 4 + (data.len() - mdat) / 2]);
+        let path = dir.join("no_index.mp4");
+        std::fs::write(&path, broken).unwrap();
+        path
+    }
+
+    #[test]
+    fn repairs_a_recording_whose_index_was_never_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let broken = without_index(dir.path());
+        assert!(rebuild::index_is_missing(&broken));
+        assert_eq!(repair(&broken, &demo("demo_reference.mp4")), Ok(()));
+    }
+
+    #[test]
+    fn repairs_a_cut_off_recording_that_still_has_its_index() {
+        let broken = demo("demo_broken_repairable.mp4");
+        assert!(!rebuild::index_is_missing(&broken));
+        assert_eq!(repair(&broken, &demo("demo_reference.mp4")), Ok(()));
+    }
+
+    #[test]
+    fn explains_a_reference_that_does_not_match() {
+        let dir = tempfile::tempdir().unwrap();
+        let other = dir.path().join("other.mp4");
+        let made = Command::new(bundled_ffmpeg())
+            .args(["-v", "error", "-f", "lavfi", "-t", "1", "-i", "testsrc2=s=320x240"])
+            .args(["-c:v", "libx264", "-bf", "0", "-pix_fmt", "yuv420p"])
+            .arg(&other)
+            .status()
+            .unwrap();
+        assert!(made.success());
+
+        let error = repair(&without_index(dir.path()), &other).unwrap_err();
+        assert!(error.contains("does not match the reference"), "{error}");
+    }
+
+    // ── License server answers ────────────────────────────────────────────
+
+    #[test]
+    fn license_verdict_reads_the_servers_answer() {
+        assert_eq!(license_verdict(200, r#"{"valid":true}"#), Ok(true));
+        assert_eq!(license_verdict(200, r#"{"valid":false,"error":"Invalid license key"}"#), Ok(false));
+    }
+
+    #[test]
+    fn a_server_fault_is_not_an_invalid_license() {
+        assert!(license_verdict(500, r#"{"valid":false,"error":"Server error"}"#).is_err());
+        assert!(license_verdict(200, "<html>maintenance</html>").is_err());
     }
 }
