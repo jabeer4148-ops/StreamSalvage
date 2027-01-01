@@ -512,3 +512,160 @@ fn accepts_a_reference_in_the_crash_safe_format_of_newer_recorders() {
         assert_eq!(contents(&output, stream), contents(&healthy, stream), "{stream}");
     }
 }
+
+fn boxed(name: &[u8], body: &[u8]) -> Vec<u8> {
+    [&(body.len() as u32 + 8).to_be_bytes()[..], name, body].concat()
+}
+
+/// Copy `boxes`, giving every sample a chunk of its own at the next of `offsets`.
+fn one_sample_per_chunk(boxes: &[u8], offsets: &mut impl Iterator<Item = Vec<u32>>) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut at = 0;
+    while at < boxes.len() {
+        let size = mp4::be32(boxes, at).unwrap() as usize;
+        let (name, body) = (&boxes[at + 4..at + 8], &boxes[at + 8..at + size]);
+        out.extend(match name {
+            b"moov" | b"trak" | b"mdia" | b"minf" | b"stbl" => boxed(name, &one_sample_per_chunk(body, offsets)),
+            b"stsc" => boxed(name, &[0u32, 1, 1, 1, 1].map(u32::to_be_bytes).concat()),
+            b"stco" => {
+                let list = offsets.next().unwrap();
+                let numbers = [0, list.len() as u32].into_iter().chain(list);
+                boxed(name, &numbers.flat_map(u32::to_be_bytes).collect::<Vec<_>>())
+            }
+            _ => boxed(name, body),
+        });
+        at += size;
+    }
+    out
+}
+
+/// Store a recording the way GoPro cameras do: a label in front of every frame
+/// but the first, whose label stays empty, and camera data in between.
+fn as_gopro(recording: &Path) -> PathBuf {
+    let movie = Movie::read(recording).unwrap();
+    let data = std::fs::read(recording).unwrap();
+    let mut items: Vec<(u64, u32, usize)> = Vec::new();
+    for (i, track) in movie.tracks.iter().enumerate() {
+        items.extend(track.offsets.iter().zip(&track.sizes).map(|(&at, &size)| (at, size, i)));
+    }
+    items.sort_unstable();
+    let label = |kind: u8, size: u32| [&[b'G', b'P', kind, 0][..], &size.to_be_bytes(), &[0; 8]].concat();
+
+    let mut media = [&b"GPRO\x2c\x01\0\0HD5.02"[..], &[0; 90]].concat();
+    let head = boxed(b"ftyp", b"mp41\0\0\0\0mp41").len() as u32 + 8;
+    let mut offsets = vec![Vec::new(); movie.tracks.len()];
+    for (n, (at, size, track)) in items.into_iter().enumerate() {
+        if n % 40 == 20 {
+            media.extend(label(6, 3000));
+            media.extend((0..3000u32).map(|i| (i * 7) as u8));
+        }
+        let first = media.len();
+        media.extend(label(if &movie.tracks[track].kind == b"vide" { 0 } else { 4 }, size));
+        if n == 0 {
+            media[first..].fill(0);
+        }
+        offsets[track].push(head + media.len() as u32);
+        media.extend(&data[at as usize..at as usize + size as usize]);
+    }
+    let (_, start, end) = mp4::top_level(recording).unwrap().into_iter().find(|b| &b.0 == b"moov").unwrap();
+    let index = one_sample_per_chunk(&data[start as usize - 8..end as usize], &mut offsets.into_iter());
+    let path = recording.with_extension("gopro.mp4");
+    std::fs::write(&path, [boxed(b"ftyp", b"mp41\0\0\0\0mp41"), boxed(b"mdat", &media), index].concat()).unwrap();
+    path
+}
+
+/// Lose the index of a GoPro recording after `keep` of it, and get every packet back.
+fn gopro_comes_back(codec: &[&str], keep: f64) {
+    let dir = TempDir::new().unwrap();
+    let audio = ["anoisesrc=c=pink:a=0.3"];
+    let codec = concat(&[codec, AAC, &["-ac", "2"]]);
+    let healthy = as_gopro(&record(&dir, "healthy.mp4", 6, VIDEO, &audio, &codec));
+    let reference = as_gopro(&record(&dir, "ref.mp4", 2, VIDEO, &audio, &codec));
+    let output = dir.path().join("out.mp4");
+
+    let report = rebuild_index(&crash(&healthy, keep), &reference, &output).unwrap();
+
+    assert_eq!(report.skipped_bytes, 0);
+    for stream in ["v:0", "a:0"] {
+        let (got, want) = (packets(&output, stream), packets(&healthy, stream));
+        assert!(got.len() as f64 > want.len() as f64 * (keep - 0.1), "{stream}: {} of {}", got.len(), want.len());
+        assert_same(&got, &want[..got.len()], stream);
+    }
+}
+
+#[test]
+fn rebuilds_a_gopro_recording() {
+    gopro_comes_back(X264, 1.0);
+}
+
+#[test]
+fn rebuilds_a_gopro_recording_cut_off_by_an_empty_battery() {
+    gopro_comes_back(X264, 0.6);
+}
+
+#[test]
+fn rebuilds_a_gopro_recording_in_hevc() {
+    gopro_comes_back(&["-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "log-level=none", "-tag:v", "hvc1", "-g", "30"], 1.0);
+}
+
+#[test]
+fn carries_on_after_damage_in_a_gopro_recording() {
+    let dir = TempDir::new().unwrap();
+    let audio = ["anoisesrc=c=pink:a=0.3"];
+    let codec = concat(&[X264, AAC, &["-ac", "2"]]);
+    let healthy = as_gopro(&record(&dir, "healthy.mp4", 8, VIDEO, &audio, &codec));
+    let reference = as_gopro(&record(&dir, "ref.mp4", 2, VIDEO, &audio, &codec));
+    let broken = crash(&healthy, 1.0);
+    let mut data = std::fs::read(&broken).unwrap();
+    let (from, len) = (data.len() / 2, data.len() / 20);
+    data[from..from + len].fill(0xff);
+    std::fs::write(&broken, data).unwrap();
+    let output = dir.path().join("out.mp4");
+
+    let report = rebuild_index(&broken, &reference, &output).unwrap();
+
+    assert!(report.video_frames > 180, "{report:?}");
+    assert!(report.skipped_bytes >= len as u64, "{report:?}");
+    assert!((report.seconds - 8.0).abs() < 0.5, "{report:?}");
+    check_decodes(&ffmpeg(), &output, report.seconds).unwrap();
+}
+
+#[test]
+fn refuses_a_gopro_reference_recorded_at_another_frame_rate() {
+    let dir = TempDir::new().unwrap();
+    let codec = concat(&[X264, AAC]);
+    let audio = ["anoisesrc=c=pink:a=0.3"];
+    let healthy = as_gopro(&record(&dir, "healthy.mp4", 15, "testsrc2=s=640x360:r=24", &audio, &codec));
+    let reference = as_gopro(&record(&dir, "ref.mp4", 2, VIDEO, &audio, &codec));
+
+    let error = rebuild_index(&crash(&healthy, 1.0), &reference, &dir.path().join("out.mp4")).unwrap_err();
+
+    assert!(error.contains("frame rate"), "{error}");
+}
+
+#[test]
+fn reports_how_much_of_the_file_was_never_written() {
+    let dir = TempDir::new().unwrap();
+    let healthy = record(&dir, "healthy.mp4", 3, VIDEO, &[], X264);
+    let broken = crash(&healthy, 1.0);
+    let mut data = std::fs::read(&broken).unwrap();
+    data.resize(data.len() + (3 << 20), 0);
+    std::fs::write(&broken, data).unwrap();
+
+    let report = rebuild_index(&broken, &healthy, &dir.path().join("out.mp4")).unwrap();
+
+    assert_eq!(report.empty_bytes, 3 << 20);
+    assert_eq!(report.video_frames, 90);
+}
+
+#[test]
+fn says_so_when_nothing_was_ever_written() {
+    let dir = TempDir::new().unwrap();
+    let healthy = record(&dir, "healthy.mp4", 1, VIDEO, &[], X264);
+    let broken = dir.path().join("empty.mp4");
+    std::fs::write(&broken, [&b"\0\0\0\x08free\0\0\0\0mdat"[..], &vec![0; 2 << 20]].concat()).unwrap();
+
+    let error = rebuild_index(&broken, &healthy, &dir.path().join("out.mp4")).unwrap_err();
+
+    assert!(error.contains("empty"), "{error}");
+}

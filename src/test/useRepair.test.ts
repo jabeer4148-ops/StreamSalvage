@@ -153,6 +153,15 @@ describe('useRepair reducer', () => {
     expect(next.repairLog).toContain('FFmpeg done');
   });
 
+  test('REPAIR_SUCCESS keeps the notice, and the next repair starts without it', () => {
+    const done = { type: 'REPAIR_SUCCESS' as const, outputPath: 'a.mp4', previewPath: null, log: [] };
+    state = reducer(state, { ...done, notice: '94% of this file is empty.' });
+    expect(state.repairNotice).toBe('94% of this file is empty.');
+    expect(reducer(state, { type: 'START_REPAIR' }).repairNotice).toBeNull();
+    expect(reducer(state, { type: 'RESET' }).repairNotice).toBeNull();
+    expect(reducer(state, done).repairNotice).toBeNull();
+  });
+
   // ── REPAIR_FAILED ─────────────────────────────────────────────────────
 
   test('REPAIR_FAILED returns to reference step with error', () => {

@@ -11,6 +11,8 @@ export interface RepairState {
   repairedFilePath: string | null;
   previewFilePath: string | null;
   repairSuccess: boolean;
+  /** Something to know about the repaired file before buying, e.g. that most of it was empty. */
+  repairNotice: string | null;
   repairError: string | null;
   licenseKey: string | null;
   licenseValid: boolean;
@@ -21,6 +23,7 @@ export interface TauriRepairResult {
   success: boolean;
   output_path: string | null;
   preview_path: string | null;
+  notice?: string | null;
   log: string[];
   error: string | null;
 }

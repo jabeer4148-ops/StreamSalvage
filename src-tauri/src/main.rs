@@ -16,6 +16,8 @@ pub struct RepairResult {
     /// by `save_repaired_file` after license validation.
     pub preview_path: Option<String>,
     pub log: Vec<String>,
+    /// Something the user should know before buying, although the repair worked.
+    pub notice: Option<String>,
     pub error: Option<String>,
 }
 
@@ -269,27 +271,28 @@ fn ffmpeg_pass(
 /// Repair `broken` into `output` with the help of a healthy recording.
 ///
 /// FFmpeg can only copy out of a file that still has its index. A crash
-/// usually leaves none, and then the index has to be rebuilt.
+/// usually leaves none, and then the index has to be rebuilt. Returns what the
+/// user should know about the result, if anything.
 fn repair_from_reference(
     ffmpeg: &Path,
     broken: &Path,
     reference: &Path,
     output: &Path,
     log: &mut Vec<String>,
-) -> Result<(), String> {
+) -> Result<Option<String>, String> {
     if rebuild::index_is_missing(broken) {
         log.push("The recording has no index: it was cut off before being finished.".to_string());
     } else {
         log.push("Copying the readable video and sound...".to_string());
         if ffmpeg_pass(ffmpeg, &[], broken, output, log)? {
             log.push("Stream copy succeeded.".to_string());
-            return Ok(());
+            return Ok(None);
         }
         log.push("Trying again, ignoring damaged parts...".to_string());
         let lenient = ["-fflags", "+genpts", "-err_detect", "ignore_err"];
         if ffmpeg_pass(ffmpeg, &lenient, broken, output, log)? {
             log.push("Fallback recovery succeeded.".to_string());
-            return Ok(());
+            return Ok(None);
         }
     }
 
@@ -308,7 +311,29 @@ fn repair_from_reference(
     if report.skipped_bytes > 0 {
         log.push(format!("Skipped {} KB of damaged data.", report.skipped_bytes / 1024 + 1));
     }
-    Ok(())
+    let total = std::fs::metadata(broken).map_or(0, |file| file.len());
+    let notice = empty_notice(report.empty_bytes, total, report.seconds);
+    log.extend(notice.clone());
+    Ok(notice)
+}
+
+/// What to tell the user when most of a recording was never written. Without it,
+/// a repair that gives back a few seconds of a large file looks like a failure.
+fn empty_notice(empty: u64, total: u64, seconds: f64) -> Option<String> {
+    if total == 0 || empty < total / 2 {
+        return None;
+    }
+    let percent = ((empty as f64 / total as f64 * 100.0) as u64).min(99);
+    let length = match seconds.round() as u64 {
+        0 => "less than a second".to_string(),
+        1 => "about 1 second".to_string(),
+        seconds @ 2..=119 => format!("about {seconds} seconds"),
+        seconds => format!("about {} minutes", (seconds + 30) / 60),
+    };
+    Some(format!(
+        "{percent}% of this file is empty. The device reserved that space but never wrote any \
+         video to it, so it cannot be recovered. The repaired video is {length} long."
+    ))
 }
 
 /// What the license server's answer means. Only a clear "not valid" counts as
@@ -340,6 +365,7 @@ async fn repair_no_reference(
             success: false,
             output_path: None,
             preview_path: None,
+            notice: None,
             log,
             error: Some("File not found".to_string()),
         });
@@ -351,6 +377,7 @@ async fn repair_no_reference(
             success: false,
             output_path: None,
             preview_path: None,
+            notice: None,
             log,
             error: Some(
                 "Unsupported file type. Only .mp4, .mov, and .m4v files are supported.".to_string(),
@@ -366,6 +393,7 @@ async fn repair_no_reference(
             success: false,
             output_path: None,
             preview_path: None,
+            notice: None,
             log,
             error: Some(
                 "File too small to be a valid recording (under 1MB). Are you sure this is the right file?"
@@ -404,6 +432,7 @@ async fn repair_no_reference(
             success: true,
             output_path: Some(output.to_string_lossy().to_string()),
             preview_path: preview.as_ref().map(|p| p.to_string_lossy().to_string()),
+            notice: None,
             log,
             error: None,
         })
@@ -415,6 +444,7 @@ async fn repair_no_reference(
             success: false,
             output_path: None,
             preview_path: None,
+            notice: None,
             log,
             error: Some(if rebuild::index_is_missing(Path::new(&broken_path)) {
                 "This recording was cut off before it was finished, so it can only be repaired \
@@ -444,6 +474,7 @@ async fn repair_with_reference(
             success: false,
             output_path: None,
             preview_path: None,
+            notice: None,
             log,
             error: Some("File not found".to_string()),
         });
@@ -455,6 +486,7 @@ async fn repair_with_reference(
             success: false,
             output_path: None,
             preview_path: None,
+            notice: None,
             log,
             error: Some("Reference file not found".to_string()),
         });
@@ -466,6 +498,7 @@ async fn repair_with_reference(
             success: false,
             output_path: None,
             preview_path: None,
+            notice: None,
             log,
             error: Some("Broken file and reference file cannot be the same file.".to_string()),
         });
@@ -477,6 +510,7 @@ async fn repair_with_reference(
             success: false,
             output_path: None,
             preview_path: None,
+            notice: None,
             log,
             error: Some(
                 "Unsupported file type. Only .mp4, .mov, and .m4v files are supported.".to_string(),
@@ -490,6 +524,7 @@ async fn repair_with_reference(
             success: false,
             output_path: None,
             preview_path: None,
+            notice: None,
             log,
             error: Some(
                 "Unsupported reference file type. Only .mp4, .mov, and .m4v files are supported."
@@ -506,6 +541,7 @@ async fn repair_with_reference(
             success: false,
             output_path: None,
             preview_path: None,
+            notice: None,
             log,
             error: Some(
                 "File too small to be a valid recording (under 1MB). Are you sure this is the right file?"
@@ -527,12 +563,13 @@ async fn repair_with_reference(
         &output,
         &mut log,
     ) {
-        Ok(()) => {
+        Ok(notice) => {
             let preview = make_preview(&ffmpeg, &output, &mut log);
             Ok(RepairResult {
                 success: true,
                 output_path: Some(output.to_string_lossy().to_string()),
                 preview_path: preview.as_ref().map(|p| p.to_string_lossy().to_string()),
+                notice,
                 log,
                 error: None,
             })
@@ -541,6 +578,7 @@ async fn repair_with_reference(
             success: false,
             output_path: None,
             preview_path: None,
+            notice: None,
             log,
             error: Some(error),
         }),
@@ -674,6 +712,22 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn explains_a_file_that_is_mostly_empty() {
+        let notice = empty_notice(94_000, 100_000, 1.9).unwrap();
+        assert!(notice.contains("94%"), "{notice}");
+        assert!(notice.contains("2 seconds"), "{notice}");
+        assert!(empty_notice(999, 1000, 65.0).unwrap().contains("99%"), "never claims 100%");
+        assert!(empty_notice(999, 1000, 125.0).unwrap().contains("2 minutes"));
+        assert!(empty_notice(999, 1000, 0.4).unwrap().contains("less than a second"));
+    }
+
+    #[test]
+    fn says_nothing_about_a_little_empty_space() {
+        assert_eq!(empty_notice(0, 100_000, 60.0), None);
+        assert_eq!(empty_notice(40_000, 100_000, 60.0), None);
+    }
     use std::io::Write;
     use tempfile::NamedTempFile;
 
@@ -716,6 +770,7 @@ mod tests {
             success: true,
             output_path: Some("test.mp4".to_string()),
             preview_path: None,
+            notice: None,
             log: vec![],
             error: None,
         };
@@ -734,6 +789,7 @@ mod tests {
             success: false,
             output_path: None,
             preview_path: None,
+            notice: None,
             log: vec![],
             error: Some("file not found".to_string()),
         };
@@ -754,6 +810,7 @@ mod tests {
             success: true,
             output_path: None,
             preview_path: None,
+            notice: None,
             log: entries.clone(),
             error: None,
         };

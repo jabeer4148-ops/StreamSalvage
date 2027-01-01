@@ -226,6 +226,19 @@ describe('useRepair hook', () => {
     expect(result.current.state.repairedFilePath).toBe('fixed.mp4');
   });
 
+  test('startRepair: passes on what the user should know about the result', async () => {
+    mockPickBroken.mockResolvedValue('broken.mp4');
+    mockPickReference.mockResolvedValue('ref.mp4');
+    mockRepairWithRef.mockResolvedValue({ ...SUCCESS_RESULT, notice: '94% of this file is empty.' });
+    const { result } = renderHook(() => useRepair());
+
+    await act(async () => { await result.current.selectBrokenFile(); });
+    await act(async () => { await result.current.selectReferenceFile(); });
+    await act(async () => { await result.current.startRepair(); });
+
+    expect(result.current.state.repairNotice).toBe('94% of this file is empty.');
+  });
+
   test('startRepair: does nothing if no broken file selected', async () => {
     const { result } = renderHook(() => useRepair());
 

@@ -9,6 +9,7 @@ mod aac;
 mod aac_tables;
 mod av1;
 mod bits;
+mod gopro;
 mod h264;
 mod hevc;
 mod mp4;
@@ -29,11 +30,17 @@ pub struct Report {
     pub seconds: f64,
     /// Bytes that could not be recognised and were left out.
     pub skipped_bytes: u64,
+    /// Bytes at the end that were reserved for the recording but never written.
+    pub empty_bytes: u64,
 }
 
 const NO_MATCH: &str = "The recording does not match the reference file. Record a new reference \
      clip with exactly the same recording settings (encoder, resolution, frame rate and audio) and \
      try again. If the settings were the same, the recording is too badly damaged.";
+const OTHER_RATE: &str = "The reference file was recorded at another frame rate than this recording. \
+     Set the camera to the same frame rate, record a new short clip and try again.";
+const NEVER_WRITTEN: &str = "This file is empty. Space was reserved for the recording, but no video \
+     was ever written to it, so there is nothing to recover.";
 const UNSUPPORTED: &str = "This kind of recording is stored in a way that cannot be rebuilt yet.";
 /// A cut-off unit larger than this is a chance match, not a picture.
 const MAX_UNIT: u32 = 16 << 20;
@@ -44,14 +51,20 @@ const REHEARSAL: u64 = 64 << 20;
 pub fn rebuild_index(broken: &Path, reference: &Path, output: &Path) -> Result<Report, String> {
     let movie = Movie::read(reference)?;
     let format = Format::new(&movie, reference)?;
-    let (start, end) = media_range(broken)?;
+    let (start, reserved) = media_range(broken)?;
     let unreadable = |e| format!("Could not read the recording: {e}");
-    let end = without_empty_tail(broken, start, end).map_err(unreadable)?;
+    let end = without_empty_tail(broken, start, reserved).map_err(unreadable)?;
+    if end == start {
+        return Err(NEVER_WRITTEN.into());
+    }
     let mut scan = Scan::new(broken, &format, end).map_err(unreadable)?;
     scan.run(start).map_err(unreadable)?;
 
     if scan.frames.is_empty() || scan.unread > (end - start) / 2 {
         return Err(NO_MATCH.into());
+    }
+    if format.labelled && scan.at_another_rate() {
+        return Err(OTHER_RATE.into());
     }
     if let Some(usual) = format.video.uneven {
         scan.follow_sound(usual);
@@ -62,6 +75,7 @@ pub fn rebuild_index(broken: &Path, reference: &Path, output: &Path) -> Result<R
         seconds: scan.frames.iter().map(|f| f.duration as f64).sum::<f64>()
             / format.video.timescale as f64,
         skipped_bytes: scan.unread + scan.dropped,
+        empty_bytes: reserved - end,
     };
     let written = write(broken, output, &movie, &format, scan);
     if let Err(e) = written {
@@ -152,6 +166,8 @@ struct Format<'a> {
     /// The reference was written in a crash-safe layout, which the broken file
     /// was not: it would still have an index.
     crash_safe: bool,
+    /// Every frame after the first has a GoPro label in front of it.
+    labelled: bool,
 }
 
 /// Uncompressed sound has no structure to recognise, but recorders write it in
@@ -199,6 +215,13 @@ impl<'a> Format<'a> {
         let crash_safe = gaps.iter().any(|&(at, _)| source.at(at, 8).is_ok_and(|head| head.ends_with(b"moof")));
         let other_data = if longest == 0 { 0 } else { (longest * 4).max(64 << 10) };
 
+        let labelled = std::iter::once(video).chain(audio.iter().map(|(track, _)| *track)).all(|track| {
+            track.sizes.len() > 1 && track.offsets.iter().zip(&track.sizes).skip(1).take(8).all(|(&at, &size)| {
+                let before = at.checked_sub(gopro::LABEL).and_then(|at| source.at(at, gopro::LABEL as usize).ok());
+                before.and_then(gopro::label).is_some_and(|(_, labelled)| labelled == size)
+            })
+        });
+
         let uncompressed = audio.iter().filter(|(_, config)| config.is_none()).count();
         let packets = if uncompressed == 0 {
             None
@@ -210,7 +233,7 @@ impl<'a> Format<'a> {
         };
         // Any other data would pass for uncompressed sound.
         let other_data = if packets.is_some() { 0 } else { other_data };
-        let format = Format { video, units, audio, packets, other_data, crash_safe };
+        let format = Format { video, units, audio, packets, other_data, crash_safe, labelled };
         format.rehearse(reference)?;
         Ok(format)
     }
@@ -389,6 +412,9 @@ impl<'a> Scan<'a> {
     }
 
     fn run(&mut self, start: u64) -> std::io::Result<()> {
+        if self.format.labelled {
+            return self.run_labelled(start);
+        }
         let mut at = start;
         while at < self.end {
             match self.find(at)? {
@@ -429,6 +455,107 @@ impl<'a> Scan<'a> {
                     self.unread += self.end - at;
                 }
                 break;
+            }
+        }
+        self.close_frame();
+        Ok(())
+    }
+
+    /// Follow a GoPro camera's labels from one frame to the next.
+    fn run_labelled(&mut self, start: u64) -> std::io::Result<()> {
+        let mut at = self.next_label(start)?.unwrap_or(self.end);
+        match self.first_picture(start, at)? {
+            Some(picture) => self.add_picture(picture, (at - picture) as u32)?,
+            None => self.unread += at - start,
+        }
+        while at < self.end {
+            let item = self.label_at(at)?;
+            if let Some((kind, size, next)) = item.filter(|item| item.2 <= self.end) {
+                match kind {
+                    gopro::Kind::Video => self.add_picture(at + gopro::LABEL, size)?,
+                    gopro::Kind::Sound if !self.sound.is_empty() => self.add_sound(at + gopro::LABEL, size),
+                    _ => {}
+                }
+                at = next;
+                continue;
+            }
+            let Some(next) = self.next_label(at + 1)? else {
+                // Nothing but a partly written frame, or damage, is left.
+                if item.is_none() && self.end - at > gopro::LABEL {
+                    self.unread += self.end - at;
+                }
+                break;
+            };
+            self.unread += next - at;
+            self.awaiting_key = true;
+            at = next;
+        }
+        Ok(())
+    }
+
+    /// The first picture has no label. It comes after a description of the
+    /// camera, and ends where the first label is.
+    fn first_picture(&mut self, start: u64, label: u64) -> std::io::Result<Option<u64>> {
+        const ABOUT_CAMERA: u64 = 64 << 10;
+        'search: for from in start..label.min(start + ABOUT_CAMERA) {
+            let mut at = from;
+            while at < label {
+                match Self::unit_at(&mut self.here, self.format, label, at)? {
+                    Some((_, size)) => at += size as u64,
+                    None => continue 'search,
+                }
+            }
+            if at == label {
+                return Ok(Some(from));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Kind and length of what is labelled at `at`, and where the next label belongs.
+    fn label_at(&mut self, at: u64) -> std::io::Result<Option<(gopro::Kind, u32, u64)>> {
+        let room = self.end.saturating_sub(at).min(gopro::LABEL) as usize;
+        let label = gopro::label(self.ahead.at(at, room)?);
+        Ok(label.map(|(kind, size)| (kind, size, at + gopro::LABEL + size as u64)))
+    }
+
+    /// First position from `from` on where labels follow one another.
+    fn next_label(&mut self, from: u64) -> std::io::Result<Option<u64>> {
+        'search: for at in from..self.end {
+            if self.here.at(at, 2)? != b"GP" {
+                continue;
+            }
+            let mut next = at;
+            for _ in 0..4 {
+                match self.label_at(next)? {
+                    Some((_, _, after)) if after <= self.end => next = after,
+                    Some(_) if next > at => break,
+                    _ => continue 'search,
+                }
+                if self.end - next < gopro::LABEL {
+                    break;
+                }
+            }
+            return Ok(Some(at));
+        }
+        Ok(None)
+    }
+
+    /// Add the whole picture of `size` bytes at `start`, unless it is damaged.
+    fn add_picture(&mut self, start: u64, size: u32) -> std::io::Result<()> {
+        let (mut at, end) = (start, start + size as u64);
+        while at < end {
+            match Self::unit_at(&mut self.here, self.format, end, at)? {
+                Some((unit, size)) if at + size as u64 <= end => {
+                    self.add_unit(at, unit, size);
+                    at += size as u64;
+                }
+                _ => {
+                    self.open = None;
+                    self.unread += size as u64;
+                    self.awaiting_key = true;
+                    return Ok(());
+                }
             }
         }
         self.close_frame();
@@ -675,6 +802,17 @@ impl<'a> Scan<'a> {
                 self.played[track] += silence as u64;
             }
         }
+    }
+
+    /// Whether the pictures, timed as in the reference, clearly last longer or
+    /// shorter than the sound. Damage hides that, as it takes some of either.
+    fn at_another_rate(&self) -> bool {
+        if self.sound.is_empty() || self.unread + self.dropped > 0 || self.format.video.uneven.is_some() {
+            return false;
+        }
+        let ticks: u64 = self.frames.iter().map(|f| f.duration as u64).sum();
+        let (video, sound) = (ticks as f64 / self.format.video.timescale as f64, self.sound_seconds(0));
+        sound > 0.0 && (video - sound).abs() > (sound * 0.02).max(0.5)
     }
 
     /// Recordings with an uneven frame rate lose the time of each picture with

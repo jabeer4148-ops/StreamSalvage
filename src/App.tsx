@@ -135,6 +135,7 @@ export default function App() {
           <VideoPreview
             repairedFilePath={state.repairedFilePath}
             previewFilePath={state.previewFilePath}
+            notice={state.repairNotice}
             onPlayInPlayer={previewFile}
             onProceedToExport={showExport}
           />

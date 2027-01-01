@@ -31,6 +31,20 @@ describe('VideoPreview', () => {
     expect(screen.getByText('Repair successful')).toBeInTheDocument();
   });
 
+  test('shows what the user should know about the repaired file before buying', () => {
+    render(
+      <VideoPreview repairedFilePath="C:\\fixed.mp4" previewFilePath="C:\\fixed_preview.mp4" notice="94% of this file is empty." onPlayInPlayer={noop} onProceedToExport={noop} />,
+    );
+    expect(screen.getByRole('note')).toHaveTextContent('94% of this file is empty.');
+  });
+
+  test('shows no note when there is nothing to say', () => {
+    render(
+      <VideoPreview repairedFilePath="C:\\fixed.mp4" previewFilePath="C:\\fixed_preview.mp4" notice={null} onPlayInPlayer={noop} onProceedToExport={noop} />,
+    );
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+  });
+
   test('shows play button with valid path', () => {
     render(
       <VideoPreview repairedFilePath="C:\\fixed.mp4" previewFilePath="C:\\fixed_preview.mp4" onPlayInPlayer={noop} onProceedToExport={noop} />,

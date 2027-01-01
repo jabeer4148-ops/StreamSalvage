@@ -22,7 +22,7 @@ export type Action =
   | { type: 'UNDO_SKIP' }
   | { type: 'START_REPAIR' }
   | { type: 'REPAIR_PROGRESS'; progress: number; log?: string }
-  | { type: 'REPAIR_SUCCESS'; outputPath: string; previewPath: string | null; log: string[] }
+  | { type: 'REPAIR_SUCCESS'; outputPath: string; previewPath: string | null; notice?: string | null; log: string[] }
   | { type: 'REPAIR_FAILED'; error: string; log: string[] }
   | { type: 'SHOW_EXPORT' }
   | { type: 'LICENSE_VALID'; key: string }
@@ -42,6 +42,7 @@ export const initialState: RepairState = {
   repairedFilePath: null,
   previewFilePath: null,
   repairSuccess: false,
+  repairNotice: null,
   repairError: null,
   licenseKey: null,
   licenseValid: false,
@@ -78,6 +79,7 @@ export function reducer(state: RepairState, action: Action): RepairState {
         repairLog: [],
         repairError: null,
         repairSuccess: false,
+        repairNotice: null,
       };
     case 'REPAIR_PROGRESS':
       return {
@@ -92,6 +94,7 @@ export function reducer(state: RepairState, action: Action): RepairState {
         repairSuccess: true,
         repairedFilePath: action.outputPath,
         previewFilePath: action.previewPath,
+        repairNotice: action.notice ?? null,
         repairLog: [...state.repairLog, ...action.log],
         repairProgress: 100,
         repairError: null,
@@ -242,6 +245,7 @@ export function useRepair() {
           type: 'REPAIR_SUCCESS',
           outputPath: result.output_path,
           previewPath: result.preview_path ?? null,
+          notice: result.notice ?? null,
           log: result.log,
         });
       } else {

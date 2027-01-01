@@ -2,6 +2,8 @@ interface Props {
   repairedFilePath: string | null;
   /** 30-second clip cut from the repaired file. null = FFmpeg could not cut one. */
   previewFilePath: string | null;
+  /** Something the user should know about the result before buying. */
+  notice?: string | null;
   onPlayInPlayer: () => void;
   onProceedToExport: () => void;
 }
@@ -9,6 +11,7 @@ interface Props {
 export function VideoPreview({
   repairedFilePath,
   previewFilePath,
+  notice,
   onPlayInPlayer,
   onProceedToExport,
 }: Props) {
@@ -38,6 +41,15 @@ export function VideoPreview({
           </p>
         </div>
       </div>
+
+      {notice && (
+        <p
+          role="note"
+          className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-4 text-xs text-amber-800"
+        >
+          {notice}
+        </p>
+      )}
 
       {/* Preview block */}
       <div className="border border-neutral-200 rounded-xl overflow-hidden mb-4">
