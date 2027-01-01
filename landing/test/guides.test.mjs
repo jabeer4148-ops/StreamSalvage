@@ -127,6 +127,11 @@ test('every guide is linked from at least three other pages, so Google finds it'
   assert.deepEqual(few, []);
 });
 
+test('the home page links to every guide, because Google skips pages it finds only deep in the site', () => {
+  const home = read('index.html');
+  assert.deepEqual(guides.filter((slug) => !home.includes(`href="/guides/${slug}"`)), []);
+});
+
 test('llms.txt gives AI assistants the same version and price as the home page, and links that exist', () => {
   const facts = read('llms.txt');
   const [, version] = read('index.html').match(/"softwareVersion": "([\d.]+)"/);
