@@ -44,7 +44,7 @@
         "description": "One-time purchase, no subscription"
       }
     },
-    "softwareVersion": "1.0.0",
+    "softwareVersion": "1.0.2",
     "downloadUrl": "https://www.streamsalvage.com/#download",
     "author": {
       "@type": "Person",
@@ -71,7 +71,7 @@
         "name": "Will this work on my file?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "StreamSalvage is designed for interrupted OBS MP4 recordings, but recovery is not guaranteed. Missing video data, disk damage, or incompatible settings can prevent a repair. Check the free preview before buying."
+          "text": "StreamSalvage is designed for interrupted OBS MP4 recordings with H.264 video and AAC sound, which is what OBS records by default. HEVC (H.265) and AV1 are not supported yet. Recovery is not guaranteed. Missing video data, disk damage, or incompatible settings can prevent a repair. Check the free preview before buying."
         }
       },
       {
@@ -95,7 +95,7 @@
         "name": "Does this work for non-OBS recordings?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Other interrupted MP4 recordings may be repairable when their media data survives and a compatible reference clip is available. Support and results vary by device, codec, and file damage."
+          "text": "Sometimes. Other H.264 and AAC recordings may be repairable with a matching reference clip, but only PC recordings have been tested. Many phones, drones, and cameras record HEVC or other formats that are not supported yet."
         }
       }
     ]
@@ -244,6 +244,16 @@
       margin-top: 16px;
       color: var(--neutral-500);
       font-size: 0.94rem;
+    }
+
+    .notice {
+      max-width: 610px;
+      margin-top: 22px;
+      padding: 14px 16px;
+      border: 1px solid var(--neutral-200);
+      border-left: 3px solid var(--danger);
+      border-radius: 8px;
+      background: var(--neutral-50);
     }
 
     /* Shown only to visitors who are not on Windows (see the script below). */
@@ -526,9 +536,9 @@
         <h1 id="hero-title">Repair your corrupted OBS MP4 recording</h1>
         <p class="sub">OBS crashed and your recording won't play? Try local MP4 repair on Windows with a matching reference clip. Preview the result before you pay.</p>
         <div class="hero-actions">
-          <a class="cta" id="download" href="https://github.com/jabeer4148-ops/StreamSalvage/releases/download/v1.0.1/StreamSalvage_1.0.1_x64-setup.exe" download>Download for Windows</a>
-          <button class="cta secondary" type="button" onclick="handleBuyClick(event)">Buy StreamSalvage - $29</button>
+          <a class="cta" id="download" href="https://github.com/jabeer4148-ops/StreamSalvage/releases/download/v1.0.2/StreamSalvage_1.0.2_x64-setup.exe" download>Download for Windows</a>
         </div>
+        <p class="notice" role="status">Purchases are temporarily unavailable. You can't buy a license to export repaired videos right now. Please check back later.</p>
         <p class="trust">Local processing · your files never leave your PC · $29 to export</p>
         <form class="email-link" id="email-link" hidden novalidate>
           <label for="email-link-address">Not at your Windows PC right now? Email yourself the download link.</label>
@@ -612,6 +622,7 @@
         <p>Start with the symptom you see. These guides cover free checks, reference clips, and when a file may be beyond repair.</p>
         <ul>
           <li><a href="/guides/fix-corrupted-obs-recording">OBS crashed and the MP4 will not play</a></li>
+          <li><a href="/guides/obs-recording-remuxed-file-may-be-incomplete">OBS says the remuxed file may be incomplete</a></li>
           <li><a href="/guides/moov-atom-not-found">Fix a “moov atom not found” error</a></li>
           <li><a href="/guides/repair-mp4-with-reference-file">Choose a matching reference file for MP4 repair</a></li>
           <li><a href="/guides/untrunc-alternative">Compare untrunc with a guided repair app</a></li>
@@ -636,7 +647,7 @@
           </details>
           <details>
             <summary>Will this work on my file?</summary>
-            <p>StreamSalvage is designed for interrupted OBS MP4 recordings, but recovery is not guaranteed. Missing video data, disk damage, or incompatible settings can prevent a repair. Check the free preview before buying.</p>
+            <p>StreamSalvage is designed for interrupted OBS MP4 recordings with H.264 video and AAC sound, which is what OBS records by default. HEVC (H.265) and AV1 are not supported yet. Recovery is not guaranteed. Missing video data, disk damage, or incompatible settings can prevent a repair. Check the free preview before buying.</p>
           </details>
           <details>
             <summary>Is my video uploaded anywhere?</summary>
@@ -648,7 +659,7 @@
           </details>
           <details>
             <summary>Does this work for non-OBS recordings?</summary>
-            <p>Other interrupted MP4 recordings may be repairable when their media data survives and a compatible reference clip is available. Support and results vary by device, codec, and file damage.</p>
+            <p>Sometimes. Other H.264 and AAC recordings may be repairable with a matching reference clip, but only PC recordings have been tested. Many phones, drones, and cameras record HEVC or other formats that are not supported yet.</p>
           </details>
         </div>
       </div>
@@ -668,33 +679,6 @@
     </div>
   </footer>
   <script>
-    async function handleBuyClick(event) {
-      const btn = event.currentTarget;
-      const originalText = btn.textContent;
-
-      try {
-        btn.textContent = 'Redirecting to checkout...';
-        btn.disabled = true;
-
-        const response = await fetch('/api/create-checkout', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' }
-        });
-        const data = await response.json();
-
-        if (data.url) {
-          window.location.href = data.url;
-          return;
-        }
-
-        throw new Error(data.error || 'Failed to create checkout');
-      } catch (error) {
-        alert('Something went wrong. Please try again.');
-        btn.textContent = originalText;
-        btn.disabled = false;
-      }
-    }
-
     // StreamSalvage only runs on Windows. A visitor on a phone or a Mac cannot
     // use the download button, so offer to email them the link instead.
     (function () {

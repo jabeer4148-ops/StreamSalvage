@@ -9,24 +9,24 @@
   <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-    <title>How to Fix a Corrupted OBS Recording (MP4 Won't Play)</title>
-  <meta name="description" content="OBS crashed and your MP4 won't open? Why it happens and how to repair a corrupted OBS recording on Windows using the reference-clip method." />
+    <title>Corrupted OBS Recording? How to Fix an MP4 That Won't Play</title>
+  <meta name="description" content="OBS crashed and the MP4 won't open? The video is usually still in the file. Free checks to try first, then how a 10-second reference clip rebuilds it." />
   <link rel="canonical" href="https://www.streamsalvage.com/guides/fix-corrupted-obs-recording" />
 
   <meta property="og:type" content="article" />
   <meta property="og:url" content="https://www.streamsalvage.com/guides/fix-corrupted-obs-recording" />
-  <meta property="og:title" content="How to Fix a Corrupted OBS Recording (MP4 Won't Play)" />
+  <meta property="og:title" content="Corrupted OBS Recording? How to Fix an MP4 That Won't Play" />
   <meta property="og:description" content="Why OBS recordings corrupt after a crash, and how to repair the MP4 — including the reference-clip method that works when VLC can't." />
   <meta property="og:site_name" content="StreamSalvage" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="How to Fix a Corrupted OBS Recording (MP4 Won't Play)" />
+  <meta name="twitter:title" content="Corrupted OBS Recording? How to Fix an MP4 That Won't Play" />
   <meta name="twitter:description" content="Why OBS recordings corrupt after a crash, and how to repair the MP4 locally on your PC." />
 
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "TechArticle",
-    "headline": "How to Fix a Corrupted OBS Recording (MP4 Won't Play)",
+    "headline": "Corrupted OBS Recording? How to Fix an MP4 That Won't Play",
     "description": "Why OBS recordings corrupt after a crash, and how to repair the MP4 — including the reference-clip method that works when VLC can't.",
     "author": { "@type": "Person", "name": "Abdul Jabeer Shaik" },
     "publisher": {
@@ -35,7 +35,7 @@
       "url": "https://www.streamsalvage.com"
     },
     "datePublished": "2026-06-13",
-    "dateModified": "2026-09-26",
+    "dateModified": "2026-12-24",
     "mainEntityOfPage": "https://www.streamsalvage.com/guides/fix-corrupted-obs-recording"
   }
   </script>
@@ -155,7 +155,7 @@
 
       <p class="eyebrow">OBS recovery guide</p>
       <h1>How to fix a corrupted OBS recording when the MP4 won't play</h1>
-      <p class="meta">Last updated September 26, 2026 · ~6 min read</p>
+      <p class="meta">Last updated December 24, 2026 · ~6 min read</p>
 
       <p class="lead">You finished a long stream, OBS crashed or you ran out of disk space, and now you're staring at an MP4 that refuses to open in any player. The good news: in most OBS-crash cases the video and audio are still inside the file — only the part that tells a player how to read them is missing. This guide explains exactly why that happens and walks through how to repair it on Windows.</p>
 
@@ -172,7 +172,7 @@
 
       <h2>“Recording remuxed, but the file may be incomplete”</h2>
       <p>This OBS warning means you should verify the output before relying on it. Keep the source recording, check free space in the destination, and compare the source and output duration, picture, and audio tracks. If the original MKV plays, preserve it and investigate output-format or codec compatibility before attempting MP4 reconstruction.</p>
-      <p>The warning appears in <a href="https://github.com/obsproject/obs-studio/blob/master/frontend/data/locale/en-US.ini">OBS's remux messages</a>. It does not by itself identify missing MP4 metadata. Our <a href="/guides/ffmpeg-invalid-data-found">FFmpeg input-error guide</a> explains how to check which streams remain readable.</p>
+      <p>Our <a href="/guides/obs-recording-remuxed-file-may-be-incomplete">guide to this remux warning</a> covers what triggers it and what to check. It does not by itself identify missing MP4 metadata. Our <a href="/guides/ffmpeg-invalid-data-found">FFmpeg input-error guide</a> explains how to check which streams remain readable.</p>
 
       <h2>Why an OBS recording becomes corrupted</h2>
       <p>An MP4 file stores a small but critical index called the <strong>moov atom</strong>. It records the timescale, duration, and the location of every frame — essentially the table of contents a media player reads first. With standard MP4 recording, OBS writes the final index when recording stops. Hybrid MP4 and fragmented MP4 use a different structure that is more resilient to interruptions.</p>
@@ -200,7 +200,7 @@
         <li>The tool maps the reference's metadata onto your broken file's frames and writes a new, playable MP4.</li>
       </ol>
       <div class="callout warn">
-        <p><strong>Matching matters.</strong> The closer the reference clip's resolution, frame rate, and encoder are to the original, the higher the chance of a clean repair. A mismatched reference can still work but often produces audio/video sync issues.</p>
+        <p><strong>Matching matters.</strong> The closer the reference clip's resolution, frame rate, and encoder are to the original, the higher the chance of a clean repair. StreamSalvage refuses a reference it can tell does not match, rather than producing a broken file.</p>
       </div>
 
       <h2>Doing it the manual way vs. a one-click tool</h2>
@@ -219,6 +219,7 @@
       <div class="cta-box">
         <h3>Repair your corrupted OBS recording</h3>
         <p>Drop your broken MP4 in, preview the repair for free, and only pay if it works. Everything runs locally — your footage never leaves your PC.</p>
+        <p class="supports">Rebuilding a missing index works with H.264 video and AAC sound, the OBS default. HEVC (H.265) and AV1 recordings are not supported yet.</p>
         <a class="cta" href="/#download">Download StreamSalvage for Windows</a>
       </div>
 
