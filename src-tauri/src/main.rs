@@ -1,10 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod program;
 mod rebuild;
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use tauri::Manager;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -193,7 +193,7 @@ fn make_preview(ffmpeg: &Path, repaired: &Path, log: &mut Vec<String>) -> Option
     let stem = repaired.file_stem().unwrap_or_default().to_string_lossy();
     let preview = repaired.with_file_name(format!("{}_preview.mp4", stem));
     log.push("Creating 30-second preview...".to_string());
-    let result = Command::new(ffmpeg)
+    let result = program::hidden(ffmpeg)
         .args([
             "-y",
             "-i",
@@ -249,7 +249,7 @@ fn ffmpeg_pass(
     output: &Path,
     log: &mut Vec<String>,
 ) -> Result<bool, String> {
-    let result = Command::new(ffmpeg)
+    let result = program::hidden(ffmpeg)
         .arg("-y")
         .args(input_options)
         .arg("-i")
@@ -380,7 +380,7 @@ async fn repair_no_reference(
     let work = work_dir(&app)?;
     let output = generate_output_path(Path::new(&broken_path), &work);
 
-    let result = Command::new(&ffmpeg)
+    let result = program::hidden(&ffmpeg)
         .args([
             "-y",
             "-i",
@@ -608,7 +608,7 @@ async fn clear_stored_license(app: tauri::AppHandle) -> Result<(), String> {
 #[tauri::command]
 async fn open_file_in_player(path: String) -> Result<(), String> {
     #[cfg(target_os = "windows")]
-    Command::new("cmd")
+    program::hidden("cmd")
         .args(["/c", "start", "", &path])
         .spawn()
         .map_err(|e| e.to_string())?;
@@ -1183,7 +1183,7 @@ mod tests {
     fn explains_a_reference_that_does_not_match() {
         let dir = tempfile::tempdir().unwrap();
         let other = dir.path().join("other.mp4");
-        let made = Command::new(bundled_ffmpeg())
+        let made = program::hidden(bundled_ffmpeg())
             .args(["-v", "error", "-f", "lavfi", "-t", "1", "-i", "testsrc2=s=320x240"])
             .args(["-c:v", "libx264", "-bf", "0", "-pix_fmt", "yuv420p"])
             .arg(&other)

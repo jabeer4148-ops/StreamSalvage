@@ -20,7 +20,6 @@ use mp4::{Movie, Sample, Track};
 use std::fs::File;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::Path;
-use std::process::Command;
 use video::{Unit, Video};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -91,7 +90,7 @@ pub fn check_decodes(ffmpeg: &Path, file: &Path, seconds: f64) -> Result<(), Str
 
 /// Lines of complaint when decoding a stretch that starts at the key frame before `from`.
 fn decode_errors(ffmpeg: &Path, file: &Path, from: f64, length: &[&str]) -> Result<usize, String> {
-    let result = Command::new(ffmpeg)
+    let result = crate::program::hidden(ffmpeg)
         .args(["-v", "error", "-noaccurate_seek", "-ss", &format!("{from:.3}"), "-i"])
         .arg(file)
         .args(["-map", "0:v:0"])

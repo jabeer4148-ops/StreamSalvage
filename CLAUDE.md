@@ -20,6 +20,7 @@ src/                      React frontend
     ExportPanel.tsx        Save + license validation UI
 
 src-tauri/src/main.rs     Rust backend — all 9 Tauri commands
+src-tauri/src/program.rs  `hidden()`: starts FFmpeg and other programs without a console window; use it for every new launch
 src-tauri/src/rebuild/    Index rebuilder: mod (scan + write), mp4 (boxes), video (common to the formats), h264, hevc, av1, aac (exact frame lengths), aac_tables
 src-tauri/tauri.conf.json App config (780×620 fixed window, ffmpeg sidecar)
 ```
@@ -31,7 +32,7 @@ src-tauri/tauri.conf.json App config (780×620 fixed window, ffmpeg sidecar)
 - **No reference**: FFmpeg stream copy (`-c copy -avoid_negative_ts make_zero`). Only works when the file still has its index (`moov`); a crashed standard MP4 has none, and the app then asks for a reference.
 - **With reference**: stream copy if the index survived, otherwise `rebuild::rebuild_index` walks the `mdat`, recognises each video frame (H.264, HEVC, AV1) and sound frame (AAC-LC, or PCM in packets of one size), and writes a new index using the reference's track descriptions. It first rehearses on the reference itself and refuses if the result differs from the reference's own index, so an unsupported recorder is an error, not noise. `rebuild::check_decodes` then decodes the start of the result (and, if that has errors, samples from all of it), so a mismatched reference is an error, not a broken file.
 - **Not supported**: Opus and ALAC sound, AAC above 48 kHz, PCM together with AV1 or with a data track, and cameras that write telemetry between every frame (an occasional data track is stepped over). No real camera file was ever tested. OBS 33.1 was: killed mid-recording (with `obs-ffmpeg-mux`, as in a power cut) in H.264, HEVC and AV1 on an AMD card and x264, with up to three AAC or two PCM tracks, its standard MP4/MOV files all came back whole. Its hybrid and fragmented MP4s keep an index as they go, so they need only the stream copy, without the last second or two.
-- **Unreleased**: HEVC, AV1, PCM, data tracks, uneven frame rates and better handling of damage are in the code but not in 1.0.2, the version people download. The site still lists them as unsupported; change it only when the release is out. The site says so on every guide with a download button (`landing/test/guides.test.mjs` checks this). Do not quote success percentages; none were ever measured.
+- **Unreleased**: HEVC, AV1, PCM, data tracks, uneven frame rates, better handling of damage and no console window during repairs are in the code (numbered 1.0.3, not signed or published) but not in 1.0.2, the version people download. The site still lists them as unsupported; change it only when the release is out. The site says so on every guide with a download button (`landing/test/guides.test.mjs` checks this). Do not quote success percentages; none were ever measured.
 
 ### Tauri commands (Rust → frontend)
 
