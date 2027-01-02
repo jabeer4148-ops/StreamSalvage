@@ -31,7 +31,7 @@
     "author": { "@type": "Person", "name": "Abdul Jabeer Shaik" },
     "publisher": { "@type": "Organization", "name": "StreamSalvage", "url": "https://www.streamsalvage.com" },
     "datePublished": "2026-06-13",
-    "dateModified": "2027-01-01",
+    "dateModified": "2027-01-02",
     "mainEntityOfPage": "https://www.streamsalvage.com/guides/untrunc-alternative"
   }
   </script>
@@ -156,16 +156,12 @@
 
       <p class="eyebrow">untrunc guide</p>
       <h1>untrunc: what it is and how to repair an MP4 with it on Windows</h1>
-      <p class="meta">By Abdul Jabeer Shaik · Updated January 1, 2027 · ~5 min read</p>
+      <p class="meta">By Abdul Jabeer Shaik · Updated January 2, 2027</p>
 
       <p class="lead">untrunc is a free, open-source tool that repairs MP4 and MOV files cut off by a crash or power loss. It needs a second, healthy video from the same device with the same settings. The <code>anthwlock/untrunc</code> version has a ready-made Windows download with a simple window, so you do not need the command line.</p>
 
-      <h2>What untrunc actually does</h2>
-      <p>untrunc is a free, open-source tool that repairs MP4 and MOV files whose <strong>moov atom</strong> — the index a player needs to read the file — was never written. This is exactly what happens when a recorder like OBS crashes before finalizing a recording.</p>
-      <p>Its clever trick is using a <em>reference file</em>: a healthy video recorded with the same device and settings. Because that reference contains a correctly written moov atom, untrunc can use it as a template to rebuild the missing index in your broken file. The footage was never gone — it just had no map.</p>
-      <div class="callout">
-        <p>If you want the full explanation of why recordings corrupt this way, see our guide on <a href="/guides/fix-corrupted-obs-recording">fixing a corrupted OBS recording</a>.</p>
-      </div>
+      <h2>How does untrunc work?</h2>
+      <p>When a recorder crashes, an MP4 is left without its <a href="/guides/moov-atom-not-found">moov atom</a>, the index that players need. untrunc reads a <a href="/guides/repair-mp4-with-reference-file">healthy reference video</a> from the same device, finds the frames in the broken file, and writes a new index for them.</p>
 
       <h2>How to use untrunc, step by step</h2>
       <ol>
@@ -176,14 +172,14 @@
         <li><strong>Check the result.</strong> Play the start, middle and end of the new file, and check that picture and sound stay together.</li>
       </ol>
 
-      <h2>When untrunc does not work</h2>
+      <h2>Why does untrunc fail on some files?</h2>
       <ul>
         <li><strong>The reference does not match.</strong> Record a new clip with the same resolution, frame rate, encoder and sound settings.</li>
         <li><strong>The file is empty.</strong> A file of 0 bytes, or one filled with zeros, has no video to rebuild.</li>
         <li><strong>The format is unusual.</strong> Its README notes that certain cases need a specific FFmpeg version. Another tool may read your file where one fails, so it is worth trying more than one.</li>
       </ul>
 
-      <h2>untrunc vs. StreamSalvage at a glance</h2>
+      <h2>untrunc or StreamSalvage: what is the difference?</h2>
       <table aria-label="untrunc compared with StreamSalvage">
         <thead><tr><th scope="col">untrunc</th><th scope="col">StreamSalvage</th></tr></thead>
         <tbody>
@@ -234,8 +230,9 @@
 
       <div class="related">
         <h3>Related guides</h3>
-        <a href="/guides/repair-corrupted-mp4">How to repair a corrupted MP4 file →</a>
-        <a href="/guides/moov-atom-not-found">"Moov atom not found": what it means and how to fix it →</a>
+        <a href="/guides/mp4-repair-tools-compared">MP4 repair tools compared →</a>
+        <a href="/guides/repair-mp4-with-reference-file">Repair an MP4 with a reference file →</a>
+        <a href="/guides/repair-corrupted-mp4">How to repair a corrupted MP4 →</a>
         <a href="/guides/fix-corrupted-obs-recording">How to fix a corrupted OBS recording →</a>
       </div>
     </div>

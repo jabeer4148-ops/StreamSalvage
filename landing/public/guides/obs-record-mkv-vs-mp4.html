@@ -31,7 +31,7 @@
     "author": { "@type": "Person", "name": "Abdul Jabeer Shaik" },
     "publisher": { "@type": "Organization", "name": "StreamSalvage", "url": "https://www.streamsalvage.com" },
     "datePublished": "2026-06-13",
-    "dateModified": "2027-01-01",
+    "dateModified": "2027-01-02",
     "mainEntityOfPage": "https://www.streamsalvage.com/guides/obs-record-mkv-vs-mp4"
   }
   </script>
@@ -133,6 +133,9 @@
     footer p { margin: 0 0 8px; }
     .footer-links { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 8px; }
     .footer-links a { color: var(--neutral-900); }
+    .scroll { overflow-x: auto; margin-bottom: 18px; }
+    .scroll table { min-width: 600px; }
+    .scroll th, .scroll td { width: auto; font-size: 0.9rem; }
   </style>
 </head>
 <body>
@@ -151,32 +154,33 @@
 
       <p class="eyebrow">Prevention guide</p>
       <h1>OBS MKV vs MP4: choosing a safer recording format</h1>
-      <p class="meta">By Abdul Jabeer Shaik · Updated January 1, 2027 · ~5 min read</p>
+      <p class="meta">By Abdul Jabeer Shaik · Updated January 2, 2027</p>
 
-      <p class="lead">For OBS recordings, MKV followed by remuxing is a practical way to reduce the risk of an unplayable file after a crash. Hybrid MP4 is another option in recent OBS versions. Choose a format your editor supports, and keep enough free disk space for the recording.</p>
+      <p class="lead">Record in MKV, or in Hybrid MP4 if your editor needs an MP4 file. Both usually stay playable after a crash. Avoid standard MP4 for anything important: if OBS or Windows crashes, the file has no index and will not open until it is repaired. OBS can turn an MKV into an MP4 afterwards without losing quality.</p>
       <p>In <a href="/guides/fix-corrupted-obs-recording#crash-test">our crash test with OBS 33.1</a>, Hybrid MP4 and fragmented MP4 files stayed readable and lost only the last second or two. Standard MP4 files would not open until their index was rebuilt.</p>
 
-      <h2>Why standard MP4 is risky in OBS</h2>
+      <h2>Why is standard MP4 risky in OBS?</h2>
       <p>A normal MP4 depends on metadata that is finalized when recording stops. If OBS crashes, Windows loses power, or the drive fills before that final write, the MP4 may be missing its index. The media data can still be on disk, but players do not know how to read it.</p>
       <p>This is why broken OBS recordings often show errors like <code>moov atom not found</code>. The recording is not necessarily empty; it is unfinalized.</p>
 
-      <h2>Why MKV is safer</h2>
+      <h2>Why is MKV safer?</h2>
       <p>MKV does not rely on the same final MP4 index step. If the recording is interrupted, the MKV is much more likely to remain playable up to the point of the crash. Afterward, OBS can remux that MKV to MP4 without re-encoding.</p>
       <div class="callout">
         <p><strong>Best default:</strong> set OBS to record MKV, then use OBS's remux feature to create an MP4 for editing or uploading.</p>
       </div>
 
-      <h2>MKV vs standard MP4 vs fragmented and Hybrid MP4</h2>
+      <h2>MKV, standard MP4, fragmented MP4 and Hybrid MP4 compared</h2>
+      <div class="scroll" tabindex="0" role="region" aria-label="OBS recording formats">
       <table aria-label="OBS recording format comparison">
-        <thead><tr><th scope="col">Recording format</th><th scope="col">Best use</th></tr></thead>
+        <thead><tr><th scope="col">Format</th><th scope="col">After a crash</th><th scope="col">Best for</th></tr></thead>
         <tbody>
-          <tr><td>MKV</td><td>Safest default for long streams and crash protection</td></tr>
-          <tr><td>Standard MP4</td><td>Convenient, but risky if OBS or the PC crashes before finalizing</td></tr>
-          <tr><td>Fragmented MP4</td><td>Safer MP4 option because metadata is written in smaller pieces</td></tr>
-          <tr><td>Hybrid MP4</td><td>Records in fragments, then finalizes for compatibility with MP4 software</td></tr>
-          <tr><td>MKV remuxed to MP4</td><td>Best balance: crash-safe recording, MP4 output afterward</td></tr>
+          <tr><td>MKV</td><td>Usually plays up to the crash. Not part of our test.</td><td>Long streams. Remux to MP4 afterwards.</td></tr>
+          <tr><td>Hybrid MP4</td><td>Our test: readable, last second or two lost</td><td>Editors that need an MP4</td></tr>
+          <tr><td>Fragmented MP4</td><td>Our test: readable, last second or two lost</td><td>MP4 in OBS versions without Hybrid MP4</td></tr>
+          <tr><td>Standard MP4</td><td>Our test: would not open until the index was rebuilt</td><td>Short recordings you can repeat</td></tr>
         </tbody>
       </table>
+      </div>
 
       <h2>How to switch OBS to MKV and remux</h2>
       <ol>
@@ -188,10 +192,10 @@
       </ol>
       <p>Remuxing is fast because OBS is only changing the container. It is not re-encoding the video, so quality is unchanged.</p>
 
-      <h2>When fragmented MP4 makes sense</h2>
+      <h2>When does fragmented MP4 make sense?</h2>
       <p>Fragmented MP4 is useful when your workflow strongly prefers direct MP4 output. It writes file metadata incrementally, reducing the risk that one final write determines whether the whole recording opens. It is still worth testing with your editor and upload workflow before relying on it for paid or important work.</p>
 
-      <h2>What about Hybrid MP4?</h2>
+      <h2>What is Hybrid MP4?</h2>
       <p>OBS introduced Hybrid MP4 in version 30.2. It records in fragments, then finalizes the file so compatible players and editors can treat it as a regular MP4. Interrupted recordings remain recoverable, although compatibility and recovery still depend on the file and software involved. See the <a href="https://obsproject.com/kb/hybrid-mp4">official OBS Hybrid MP4 documentation</a>.</p>
       <p>If the format is available under Settings → Output → Recording, test a short recording in your editor before using it for a full session. Keep a backup workflow: no container format can replace footage lost to a failed drive.</p>
 
@@ -224,13 +228,10 @@
 
       <div class="related">
         <h3>Related guides</h3>
-        <a href="/guides/repair-corrupted-mp4">How to repair a corrupted MP4 file →</a>
         <a href="/guides/fix-corrupted-obs-recording">How to fix a corrupted OBS recording →</a>
-        <a href="/guides/repair-mp4-after-pc-crash">Repair an MP4 after a PC crash →</a>
-        <a href="/guides/streamsalvage-vs-wondershare-repairit">Wondershare Repairit alternative →</a>
-        <a href="/guides/streamsalvage-vs-stellar-repair-for-video">Stellar Repair for Video alternative →</a>
-        <a href="/guides/repair-mp4-without-uploading">How to repair an MP4 without uploading it anywhere →</a>
-        <a href="/guides/untrunc-alternative">A simpler untrunc alternative →</a>
+        <a href="/guides/obs-recording-remuxed-file-may-be-incomplete">OBS says the remuxed file may be incomplete →</a>
+        <a href="/guides/screen-recording-corrupted">Fix a corrupted screen recording →</a>
+        <a href="/guides/repair-corrupted-mp4">How to repair a corrupted MP4 →</a>
       </div>
     </div>
   </main>

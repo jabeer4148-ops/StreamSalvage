@@ -35,7 +35,7 @@
       "url": "https://www.streamsalvage.com"
     },
     "datePublished": "2026-06-13",
-    "dateModified": "2027-01-01",
+    "dateModified": "2027-01-02",
     "mainEntityOfPage": "https://www.streamsalvage.com/guides/fix-corrupted-obs-recording"
   }
   </script>
@@ -157,6 +157,11 @@
     @media (max-width: 560px) { .demo-video span { top: 18%; padding: 8px 14px; font-size: 0.9rem; } }
     .demo-video:focus-visible { outline: 3px solid rgba(29, 158, 117, 0.5); outline-offset: 3px; }
     .demo-note { margin-top: 10px; color: var(--neutral-500); font-size: 0.88rem; }
+    figure { margin: 20px 0; }
+    figure img { display: block; width: 100%; height: auto; border: 1px solid var(--neutral-200); border-radius: 8px; }
+    figcaption { margin-top: 6px; font-size: 0.86rem; color: var(--neutral-500); }
+    pre { background: var(--neutral-900); color: #e8efec; border-radius: 8px; padding: 14px 16px; margin: 0 0 16px; overflow-x: auto; font-size: 0.88rem; line-height: 1.5; }
+    pre code { background: none; color: inherit; padding: 0; }
   </style>
 </head>
 <body>
@@ -175,7 +180,7 @@
 
       <p class="eyebrow">OBS recovery guide</p>
       <h1>How to fix a corrupted OBS recording when the MP4 won't play</h1>
-      <p class="meta">By Abdul Jabeer Shaik · Updated January 1, 2027 · ~6 min read</p>
+      <p class="meta">By Abdul Jabeer Shaik · Updated January 2, 2027</p>
 
       <p class="lead">If OBS crashed and the MP4 will not play, the video is usually still in the file. Only the index that OBS writes at the very end, the moov atom, is missing. You can rebuild it with a repair tool and a 10-second clip recorded with the same OBS settings. Remuxing or VLC cannot do this for a standard MP4.</p>
 
@@ -186,7 +191,7 @@
       </a>
       <p class="demo-note">A real OBS recording, stopped mid-recording and repaired with StreamSalvage 1.0.4. The video loads from YouTube when you press play.</p>
 
-      <h2>Check the file before choosing a repair</h2>
+      <h2>Which fix does your recording need?</h2>
       <ul>
         <li><strong>0 bytes:</strong> there is no video data in that file to rebuild. Look for another recording, backup, or recovered copy first.</li>
         <li><strong>MKV or a readable fragmented MP4:</strong> try OBS File → Remux Recordings on a copy. You may not need a repair tool.</li>
@@ -194,31 +199,27 @@
         <li><strong>Non-empty standard MP4 with a missing moov atom:</strong> preserve the original and try the matching-reference approach below.</li>
       </ul>
 
-      <h2>How to recover an unfinished OBS recording in MP4</h2>
-      <p>For an unfinished standard MP4, first preserve the non-empty original. If OBS or FFmpeg cannot read its metadata, repeating a remux will not finish the recording. Try a matching reference clip, then check the recovered duration and each audio track. The steps below explain that workflow.</p>
-
       <h2>“Recording remuxed, but the file may be incomplete”</h2>
-      <p>This OBS warning means you should verify the output before relying on it. Keep the source recording, check free space in the destination, and compare the source and output duration, picture, and audio tracks. If the original MKV plays, preserve it and investigate output-format or codec compatibility before attempting MP4 reconstruction.</p>
-      <p>Our <a href="/guides/obs-recording-remuxed-file-may-be-incomplete">guide to this remux warning</a> covers what triggers it and what to check. It does not by itself identify missing MP4 metadata. Our <a href="/guides/ffmpeg-invalid-data-found">FFmpeg input-error guide</a> explains how to check which streams remain readable.</p>
+      <p>This is a different problem. OBS could not finish the copy, but your original recording has not been changed. Keep the original and compare the length of both files. Our <a href="/guides/obs-recording-remuxed-file-may-be-incomplete">guide to this remux warning</a> explains the causes and what to check.</p>
 
-      <h2>Why an OBS recording becomes corrupted</h2>
+      <h2>Why does an OBS recording get corrupted?</h2>
       <p>An MP4 file stores a small but critical index called the <strong>moov atom</strong>. It records the timescale, duration, and the location of every frame — essentially the table of contents a media player reads first. With standard MP4 recording, OBS writes the final index when recording stops. Hybrid MP4 and fragmented MP4 use a different structure that is more resilient to interruptions.</p>
       <p>If OBS crashes, your PC loses power, or the disk fills up before that final step, the recording is never finalized. The raw frames are written to disk, but the moov atom never gets created. The result is a file that is mostly complete yet completely unplayable, often producing a <code>moov atom not found</code> error.</p>
       <div class="callout">
-        <p><strong>The key insight:</strong> a missing moov atom is not the same as lost footage. The frames are usually right there on disk — the file just has no index pointing to them. That's why these recordings are so often recoverable.</p>
+        <p><strong>In short:</strong> a missing index does not mean lost video. If the file is large, the recording is probably still inside.</p>
       </div>
 
-      <h2>Why VLC and a simple re-open won't fix it</h2>
+      <h2>Why can't VLC fix it?</h2>
       <p>VLC is excellent at playing through minor glitches, and people often try it first. But VLC can only work with an index that exists. When the moov atom is missing entirely, there is nothing for VLC to rebuild from — it can't invent the map of where each frame begins. The same is true for "just rename it" or "convert it" tricks: without the index, a converter has no frames it can confidently read.</p>
 
-      <h2>Step 1: Stop and protect the original file</h2>
+      <h2 id="repair">Step 1: Copy the broken file</h2>
       <p>Before anything else, make a copy of the broken recording and work only on the copy. Repair attempts should never overwrite your one surviving file. Note the exact OBS settings you recorded with if you can remember them — resolution, frame rate, and encoder (x264, NVENC, etc.). You'll want these in a moment.</p>
 
-      <h2>Step 2: Try a straight stream-copy repair first</h2>
+      <h2>Step 2: Try a stream copy</h2>
       <p>If FFmpeg can read the file and identify its streams, a stream copy can remux the readable media into a new container without re-encoding. It cannot rebuild a completely missing moov atom. If it reports that error, move on to reference-assisted repair.</p>
       <p>In StreamSalvage, select the broken file and choose whether to provide a reference before starting the repair. You can inspect the preview if a repair succeeds.</p>
 
-      <h2>Step 3: Try repair with a matching reference clip</h2>
+      <h2>Step 3: Rebuild the index with a reference clip</h2>
       <p>A reference clip can help a repair tool interpret surviving media when the original index is missing. Recovery depends on the file damage and codec support. To try it, record a short, clean clip using the <em>same OBS settings</em> as your broken recording. Because it finalizes correctly, that clip contains a healthy moov atom built by the exact same encoder. That healthy structure becomes a template the repair uses to rebuild the missing index in your broken file.</p>
       <ol>
         <li>Open OBS and load the same scene/encoder settings you used originally.</li>
@@ -226,6 +227,10 @@
         <li>Provide both the broken recording and this reference clip to your repair tool.</li>
         <li>The tool maps the reference's metadata onto your broken file's frames and writes a new, playable MP4.</li>
       </ol>
+      <figure>
+        <img src="/guides/img/app-reference-clip.png" width="850" height="665" loading="lazy" alt="StreamSalvage asking for a reference clip, with four steps to record a 5 to 10 second clip in OBS">
+        <figcaption>StreamSalvage 1.0.4 asks for the healthy clip and explains how to record one.</figcaption>
+      </figure>
       <div class="callout warn">
         <p><strong>Matching matters.</strong> The closer the reference clip's resolution, frame rate, and encoder are to the original, the higher the chance of a clean repair. StreamSalvage refuses a reference it can tell does not match, rather than producing a broken file.</p>
       </div>
@@ -241,8 +246,8 @@
       </table>
       <p>These were test recordings on one PC. NVIDIA and Intel encoders were not part of the test, and a damaged disk can lose data that no tool can bring back.</p>
 
-      <h2>Doing it the manual way vs. a one-click tool</h2>
-      <p>The open-source tool <code>untrunc</code> implements this reference-based repair and is free, and its Windows download includes a simple window, so you can try it first. StreamSalvage uses the same method, explains how to make the reference clip, and shows a preview of the result. We compare the two in detail in our <a href="/guides/untrunc-alternative">untrunc alternative guide</a>.</p>
+      <h2>Should you use untrunc or StreamSalvage?</h2>
+      <p>The open-source tool <code>untrunc</code> implements this reference-based repair and is free, and its Windows download includes a simple window, so you can try it first. StreamSalvage uses the same method, explains how to make the reference clip, and shows a preview of the result. See <a href="/guides/untrunc-alternative">how to use untrunc</a>, or <a href="/guides/mp4-repair-tools-compared">compare more repair tools</a>.</p>
 
       <table aria-label="untrunc versus StreamSalvage">
         <thead><tr><th scope="col">untrunc</th><th scope="col">StreamSalvage</th></tr></thead>
@@ -287,10 +292,10 @@
 
       <div class="related">
         <h3>Related guides</h3>
-        <a href="/guides/repair-corrupted-mp4">How to repair a corrupted MP4 file →</a>
-        <a href="/guides/untrunc-alternative">A friendlier untrunc alternative for repairing MP4 files →</a>
-        <a href="/guides/repair-mp4-without-uploading">How to repair an MP4 without uploading it anywhere →</a>
-        <a href="/guides/screen-recording-corrupted">Screen recording corrupted? →</a>
+        <a href="/guides/repair-mp4-with-reference-file">How to choose a reference file →</a>
+        <a href="/guides/obs-record-mkv-vs-mp4">OBS recording formats compared →</a>
+        <a href="/guides/moov-atom-not-found">"Moov atom not found": what it means →</a>
+        <a href="/guides/screen-recording-corrupted">Fix a corrupted screen recording →</a>
       </div>
     </div>
   </main>

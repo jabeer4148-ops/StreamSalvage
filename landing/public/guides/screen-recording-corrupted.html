@@ -7,72 +7,98 @@
   <script src="https://analytics.ahrefs.com/analytics.js" data-key="DFAntYNQMgR65gpB6PNLVg" async></script>
 
   <link rel="icon" href="/favicon.ico" sizes="32x32">
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-    <title>Screen Recording Corrupted? The 4 GB Limit and Other Fixes</title>
-  <meta name="description" content="Screen recording hit 4 GB and broke, or the recorder crashed mid-session? Why it happens on phones and PCs (Bandicam, capture cards) and how to repair the file." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <title>Screen Recording Corrupted? The 4 GB Limit and Other Fixes</title>
+  <meta name="description" content="How to fix a corrupted screen recording after a recorder crash or a 4 GB stop on a FAT32 drive, on a phone or PC, and how to prevent it next time." />
   <link rel="canonical" href="https://www.streamsalvage.com/guides/screen-recording-corrupted" />
 
   <meta property="og:type" content="article" />
   <meta property="og:url" content="https://www.streamsalvage.com/guides/screen-recording-corrupted" />
   <meta property="og:title" content="Screen Recording Corrupted? The 4 GB Limit and Other Fixes" />
-  <meta property="og:description" content="Why recordings break at 4 GB on phones, and how to repair crashed recorder files locally." />
+  <meta property="og:description" content="How to fix a corrupted screen recording after a recorder crash or a 4 GB stop on a FAT32 drive, on a phone or PC, and how to prevent it next time." />
   <meta property="og:site_name" content="StreamSalvage" />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Screen Recording Corrupted? The 4 GB Limit and Other Fixes" />
-  <meta name="twitter:description" content="The 4 GB trap, crashed recorders, and local repair." />
+  <meta name="twitter:description" content="How to fix a corrupted screen recording after a recorder crash or a 4 GB stop on a FAT32 drive, on a phone or PC, and how to prevent it next time." />
 
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "TechArticle",
-    "headline": "Screen Recording Corrupted? The 4 GB Limit and Other Fixes",
-    "description": "Why screen recordings corrupt at the 4 GB boundary or when the recorder crashes (phone apps, Bandicam, capture cards), and how to repair the file locally.",
-    "author": { "@type": "Person", "name": "Abdul Jabeer Shaik" },
-    "publisher": { "@type": "Organization", "name": "StreamSalvage", "url": "https://www.streamsalvage.com" },
-    "datePublished": "2026-07-08",
-    "dateModified": "2027-01-01",
-    "mainEntityOfPage": "https://www.streamsalvage.com/guides/screen-recording-corrupted"
-  }
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Screen Recording Corrupted? The 4 GB Limit and Other Fixes",
+  "description": "How to fix a corrupted screen recording after a recorder crash or a 4 GB stop on a FAT32 drive, on a phone or PC, and how to prevent it next time.",
+  "author": {
+    "@type": "Person",
+    "name": "Abdul Jabeer Shaik"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "StreamSalvage",
+    "url": "https://www.streamsalvage.com"
+  },
+  "datePublished": "2026-07-08",
+  "dateModified": "2027-01-02",
+  "mainEntityOfPage": "https://www.streamsalvage.com/guides/screen-recording-corrupted"
+}
   </script>
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    "itemListElement": [
-      { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.streamsalvage.com/" },
-      { "@type": "ListItem", "position": 2, "name": "Guides", "item": "https://www.streamsalvage.com/guides" },
-      { "@type": "ListItem", "position": 3, "name": "Screen recording corrupted", "item": "https://www.streamsalvage.com/guides/screen-recording-corrupted" }
-    ]
-  }
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Home",
+      "item": "https://www.streamsalvage.com/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Guides",
+      "item": "https://www.streamsalvage.com/guides"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "Corrupted screen recording",
+      "item": "https://www.streamsalvage.com/guides/screen-recording-corrupted"
+    }
+  ]
+}
   </script>
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": [
-      {
-        "@type": "Question",
-        "name": "Why did my screen recording corrupt when it reached 4 GB?",
-        "acceptedAnswer": { "@type": "Answer", "text": "Storage formatted as FAT32 (common on SD cards and older phone storage) can't hold files larger than 4 GB. When the recording hits the boundary, the write fails and the file is left unfinalized — 'unsupported or corrupted.' The data up to 4 GB is usually intact and repairable." }
-      },
-      {
-        "@type": "Question",
-        "name": "Can I fix a screen recording that got corrupted when the recorder crashed?",
-        "acceptedAnswer": { "@type": "Answer", "text": "Usually. A crashed recorder (phone app, Bandicam, or a capture-card session ended by a BSOD) leaves an unfinalized MP4. Record a short healthy clip with the same recorder and settings, then rebuild the broken file's index from it with a reference-file repair tool." }
-      },
-      {
-        "@type": "Question",
-        "name": "Bandicam restored my video but the audio is corrupt — why?",
-        "acceptedAnswer": { "@type": "Answer", "text": "Built-in restore functions rebuild the video track's index but sometimes fail on the audio track's timing data. A full reference-file repair reconstructs both tracks from the template clip, which often recovers audio the built-in restore couldn't." }
-      },
-      {
-        "@type": "Question",
-        "name": "How do I stop screen recordings corrupting in the future?",
-        "acceptedAnswer": { "@type": "Answer", "text": "Record to exFAT/NTFS storage (no 4 GB limit), set your recorder to split files into segments, keep ample free space, and on PCs record to MKV or fragmented MP4 where supported so a crash leaves a playable file." }
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why did my screen recording stop at 4 GB?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The drive or memory card is formatted as FAT32, which cannot hold a file of 4 GB or more. The recorder could not write any further. Use exFAT or NTFS, or let the recorder split long recordings."
       }
-    ]
-  }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I fix a screen recording after the app crashed?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Often, yes. If the file is large but will not open, the video is usually inside and only the index is missing. Record a short clip with the same app and settings, and use it to rebuild the file."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does the repair change the video quality?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. A stream copy and an index rebuild both keep the original video and sound data. Nothing is compressed again."
+      }
+    }
+  ]
+}
   </script>
 
   <style>
@@ -133,6 +159,14 @@
     footer p { margin: 0 0 8px; }
     .footer-links { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 8px; }
     .footer-links a { color: var(--neutral-900); }
+      pre { background: var(--neutral-900); color: #e8efec; border-radius: 8px; padding: 14px 16px; margin: 0 0 16px; overflow-x: auto; font-size: 0.88rem; line-height: 1.5; }
+    pre code { background: none; color: inherit; padding: 0; }
+    figure { margin: 20px 0; }
+    figure img { display: block; width: 100%; height: auto; border: 1px solid var(--neutral-200); border-radius: 8px; }
+    figcaption { margin-top: 6px; font-size: 0.86rem; color: var(--neutral-500); }
+    .scroll { overflow-x: auto; margin-bottom: 18px; }
+    .scroll table { min-width: 600px; }
+    .scroll th, .scroll td { width: auto; font-size: 0.9rem; }
   </style>
 </head>
 <body>
@@ -146,71 +180,76 @@
   <main class="article">
     <div class="wrap">
       <nav class="crumbs" aria-label="Breadcrumb">
-        <a href="/">Home</a> › <a href="/guides">Guides</a> › <span>Screen recording corrupted</span>
+        <a href="/">Home</a> › <a href="/guides">Guides</a> › <span>Corrupted screen recording</span>
       </nav>
 
-      <p class="eyebrow">Device guide</p>
-      <h1>Screen recording corrupted? The 4 GB trap and other fixes</h1>
-      <p class="meta">Last updated December 24, 2026 · ~5 min read</p>
+      <p class="eyebrow">Recording guide</p>
+      <h1>How to fix a corrupted screen recording</h1>
+      <p class="meta">By Abdul Jabeer Shaik · Updated January 2, 2027</p>
 
-      <p class="lead">You were capturing gameplay or a long session, everything looked fine — and the file came out "unsupported or corrupted." Two culprits cause almost all of these: the recording silently crossed <strong>4 GB</strong> on storage that can't handle it, or the recorder itself crashed. Both leave repairable files.</p>
+      <p class="lead">A screen recording usually breaks because the recorder crashed, the phone or PC lost power, or the file reached the 4 GB limit of a FAT32 drive. Copy the file and try an FFmpeg stream copy first. If that fails, record 10 new seconds with the same app and settings, and use that clip to rebuild the broken file.</p>
 
-      <div class="callout">
-        <p><strong>Quick answer:</strong> a recording that broke at the 4 GB mark or in a recorder crash is an unfinalized MP4 — the data survived, the index didn't. Record a 10-second healthy clip with the same app and settings, then rebuild the broken file from it with a reference-file repair.</p>
-      </div>
+      <h2>Why did the screen recording break?</h2>
+      <table>
+        <tr><th>What you see</th><th>Likely cause</th></tr>
+        <tr><td>The file stopped at about 4 GB</td><td>The drive or card uses FAT32, which cannot hold a larger file.</td></tr>
+        <tr><td>Black thumbnail, or a length of 0 seconds</td><td>The app was closed before it finished the file.</td></tr>
+        <tr><td>It plays, but with glitches or a wrong length</td><td>Part of the index survived. Try a stream copy.</td></tr>
+        <tr><td>The file is 0 bytes</td><td>Nothing was saved in this file. Look for another copy.</td></tr>
+      </table>
 
-      <h2>The 4 GB trap</h2>
-      <p>FAT32 — still the default on many SD cards and some phone storage — cannot store a file larger than 4 GB. A screen recorder that doesn't auto-split hits the boundary mid-write, the write fails, and the file never gets finalized. The symptoms: a file sitting at exactly ~4 GB (or 3.99), "unsupported or corrupted" errors, and a recorder that seemed fine the whole time.</p>
-      <p>Everything up to the boundary is usually intact. Repair it like any unfinalized MP4 (below), and fix the cause: switch storage to exFAT, or enable file-splitting in the recorder settings.</p>
-
-      <h2>Recorder crashes: phone apps, Bandicam, capture cards</h2>
-      <ul>
-        <li><strong>Phone screen recorders</strong> that crash or get killed by the OS leave a black-thumbnail, zero-duration file. Same repair path; see also the <a href="/guides/fix-corrupted-phone-video">phone video guide</a>.</li>
-        <li><strong>Bandicam</strong> has a built-in restore that often saves the video track but leaves audio corrupt — a full reference repair rebuilds both tracks.</li>
-        <li><strong>Capture cards (Elgato HD60 S etc.)</strong> during a BSOD produce files that half-play with glitches; a stream copy (<code>ffmpeg -i in.mp4 -c copy out.mp4</code>) frequently cleans these up because the index survived.</li>
-        <li><strong>OBS/Streamlabs</strong> crashes have their own guide: <a href="/guides/fix-corrupted-obs-recording">fix a corrupted OBS recording</a>.</li>
-      </ul>
-
-      <h2>The repair, step by step</h2>
+      <h2>How to repair it, step by step</h2>
       <ol>
-        <li><strong>Copy the broken file</strong>; work on the duplicate.</li>
-        <li><strong>Try the stream copy</strong> — it fixes the glitchy-but-indexed cases in seconds.</li>
-        <li><strong>Record a reference clip:</strong> 10 seconds, same app, same resolution/frame rate/bitrate preset. This is trivially easy for screen recordings — you control the recorder.</li>
-        <li><strong>Rebuild the index</strong> with the <a href="/guides/repair-mp4-with-reference-file">reference-file method</a> and verify the output plays through with audio.</li>
+        <li>Copy the broken file and work on the copy.</li>
+        <li>Try a free stream copy: <code>ffmpeg -n -i broken.mp4 -c copy fixed.mp4</code></li>
+        <li>If FFmpeg says <a href="/guides/moov-atom-not-found">“moov atom not found”</a>, record 10 seconds with the same app, resolution, frame rate and sound settings.</li>
+        <li>Use that clip as a <a href="/guides/repair-mp4-with-reference-file">reference file</a> to rebuild the index.</li>
+        <li>Play the whole result, and check that sound and picture stay together.</li>
       </ol>
 
       <div class="cta-box">
-        <h3>Repair crashed and 4 GB-capped recordings locally</h3>
-        <p>StreamSalvage walks you through the reference clip, tries the quick fixes first, and shows a free preview of the repair — $29 one-time only if your recording comes back. No upload.</p>
+        <h3>Repair the recording on your own PC</h3>
+        <p>StreamSalvage explains how to make the reference clip and shows a free preview of the repair. Saving the full video costs $29 once. Nothing is uploaded.</p>
         <p class="supports">Rebuilding a missing index works with H.264, HEVC (H.265) and AV1 video and AAC sound. Uncompressed (PCM) sound works with H.264 and HEVC. Opus and ALAC sound are not supported yet.</p>
         <a class="cta" href="/#download">Download StreamSalvage for Windows</a>
       </div>
 
+      <h2 id="4gb">What is the 4 GB limit?</h2>
+      <p>A drive or memory card formatted as FAT32 cannot store a file of 4 GB or more. If your recorder does not split long recordings, writing fails at that point and the file may never be finished. Cards of 32 GB and smaller often use FAT32. Format the card as exFAT, or switch on file splitting in the recorder. Formatting deletes everything on the card, so copy your files first.</p>
+
+      <h2>Fixes for your recorder</h2>
+      <ul>
+        <li><strong>OBS or Streamlabs:</strong> follow the <a href="/guides/fix-corrupted-obs-recording">OBS recording guide</a>.</li>
+        <li><strong>Android or iPhone:</strong> check whether the original plays on the phone, then see the <a href="/guides/fix-corrupted-phone-video">phone video guide</a>.</li>
+        <li><strong>Bandicam and similar programs:</strong> if their own repair gives you video without good sound, go back to the original broken file and try a reference clip.</li>
+        <li><strong>Only the sound matters:</strong> see <a href="/guides/repair-corrupted-mp4#audio-only">how to save the audio</a>.</li>
+      </ul>
+
+      <h2>How to prevent it next time</h2>
+      <p>Record to an NTFS or exFAT drive, leave plenty of free space, and split long recordings. On a PC, choose a format that survives a crash, such as MKV. See <a href="/guides/obs-record-mkv-vs-mp4">OBS recording formats compared</a>.</p>
+
       <h2>Frequently asked questions</h2>
       <div class="faq-list">
         <details>
-          <summary>Why did my screen recording corrupt when it reached 4 GB?</summary>
-          <p>Storage formatted as FAT32 (common on SD cards and older phone storage) can't hold files larger than 4 GB. When the recording hits the boundary, the write fails and the file is left unfinalized — "unsupported or corrupted." The data up to 4 GB is usually intact and repairable.</p>
+          <summary>Why did my screen recording stop at 4 GB?</summary>
+          <p>The drive or memory card is formatted as FAT32, which cannot hold a file of 4 GB or more. The recorder could not write any further. Use exFAT or NTFS, or let the recorder split long recordings.</p>
         </details>
         <details>
-          <summary>Can I fix a screen recording that got corrupted when the recorder crashed?</summary>
-          <p>Usually. A crashed recorder (phone app, Bandicam, or a capture-card session ended by a BSOD) leaves an unfinalized MP4. Record a short healthy clip with the same recorder and settings, then rebuild the broken file's index from it with a reference-file repair tool.</p>
+          <summary>Can I fix a screen recording after the app crashed?</summary>
+          <p>Often, yes. If the file is large but will not open, the video is usually inside and only the index is missing. Record a short clip with the same app and settings, and use it to rebuild the file.</p>
         </details>
         <details>
-          <summary>Bandicam restored my video but the audio is corrupt — why?</summary>
-          <p>Built-in restore functions rebuild the video track's index but sometimes fail on the audio track's timing data. A full reference-file repair reconstructs both tracks from the template clip, which often recovers audio the built-in restore couldn't.</p>
-        </details>
-        <details>
-          <summary>How do I stop screen recordings corrupting in the future?</summary>
-          <p>Record to exFAT/NTFS storage (no 4 GB limit), set your recorder to split files into segments, keep ample free space, and on PCs record to MKV or fragmented MP4 where supported so a crash leaves a playable file.</p>
+          <summary>Does the repair change the video quality?</summary>
+          <p>No. A stream copy and an index rebuild both keep the original video and sound data. Nothing is compressed again.</p>
         </details>
       </div>
 
       <div class="related">
         <h3>Related guides</h3>
-        <a href="/guides/fix-corrupted-obs-recording">How to fix a corrupted OBS recording →</a>
-        <a href="/guides/fix-corrupted-phone-video">Phone died while recording? Fix the video →</a>
-        <a href="/guides/extract-audio-from-corrupt-mp4">Extract audio from a corrupt MP4 →</a>
+        <a href="/guides/fix-corrupted-obs-recording">Fix a corrupted OBS recording →</a>
+        <a href="/guides/fix-corrupted-phone-video">Phone died while recording →</a>
+        <a href="/guides/obs-record-mkv-vs-mp4">OBS recording formats compared →</a>
+        <a href="/guides/repair-corrupted-mp4">How to repair a corrupted MP4 →</a>
       </div>
     </div>
   </main>

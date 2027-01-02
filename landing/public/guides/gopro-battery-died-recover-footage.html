@@ -38,7 +38,7 @@
     "url": "https://www.streamsalvage.com"
   },
   "datePublished": "2026-07-08",
-  "dateModified": "2027-01-01",
+  "dateModified": "2027-01-02",
   "mainEntityOfPage": "https://www.streamsalvage.com/guides/gopro-battery-died-recover-footage"
 }
   </script>
@@ -72,6 +72,22 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Stop recording on the card and copy it to a computer. Put the card back in the GoPro with a charged battery and let it repair the file. If the MP4 still will not play, rebuild it on a PC with a healthy clip from the same camera and settings. Missing files need card recovery first."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What if the GoPro's own repair does not work?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Copy the broken MP4 to a PC, together with a healthy clip that has the same resolution, frame rate and codec. A repair tool that understands GoPro files can then rebuild the missing index."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why won't my GoPro video play on my computer?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Open it in VLC. If it plays there, the file is fine and Windows is missing the HEVC codec. If VLC cannot play it either, the recording is probably unfinished and needs a repair."
       }
     },
     {
@@ -171,28 +187,28 @@
 
       <p class="eyebrow">Video recovery guide</p>
       <h1>GoPro Battery Died While Recording? 3 Ways to Save the Video</h1>
-      <p class="meta">By Abdul Jabeer Shaik · Updated January 1, 2027</p>
+      <p class="meta">By Abdul Jabeer Shaik · Updated January 2, 2027</p>
       <p class="lead">When a GoPro loses power while recording, the last MP4 is left without its index, so nothing can play it. The video itself is usually still on the card. Stop recording on that card, then try these three fixes in order.</p>
       <div class="callout"><ol>
         <li><strong>Let the camera repair it.</strong> Copy the card to a computer first. Then put the card back in the GoPro with a charged battery and switch it on.</li>
         <li><strong>Rebuild the file on a PC.</strong> If it still will not play, use a repair tool with a healthy clip from the same camera and settings.</li>
         <li><strong>Recover the card.</strong> If the video is missing or 0 bytes, it needs file recovery, not video repair.</li>
       </ol></div>
-      <h2>Choose the recovery path that matches your file</h2>
+      <h2>Which fix matches your file?</h2>
       <table aria-label="GoPro recovery by symptom"><thead><tr><th scope="col">What you see</th><th scope="col">What to try</th></tr></thead><tbody>
         <tr><td>Missing in the app, visible on the card</td><td>Copy the video with a card reader and try opening the copy.</td></tr>
         <tr><td>MP4 exists and has a non-zero size, but will not play</td><td>Check camera repair, then try a compatible reference clip on a copy.</td></tr>
         <tr><td>Video is missing from the card or has 0 bytes</td><td>Look for a backup or recover the file from the card before attempting MP4 repair.</td></tr>
         <tr><td>Earlier chapters play, last chapter does not</td><td>Back up every chapter and investigate the final segment separately.</td></tr>
       </tbody></table>
-      <h2>1. Preserve the SD card and completed recordings</h2>
+      <h2>1. Copy the SD card first</h2>
       <p>Do not format the card or make more recordings on it. On a computer, inspect the DCIM folder and copy the original files to another drive. Keep filenames and completed chapters together. A low-resolution preview is not a substitute for the original video.</p>
       <p>If the card disconnects, reports read errors, or cannot be copied, stop repeated repair attempts. MP4 repair needs an accessible file; a storage-recovery service may be more appropriate for irreplaceable footage.</p>
-      <h2>2. Check the camera's own file repair</h2>
-      <p>With a charged battery and the original card, check whether your camera offers a repair prompt. Some GoPro models perform file repair automatically; older models may use an SOS prompt. Follow the instructions for your exact model and keep power stable while a repair is running.</p>
+      <h2 id="sos-repair">2. Let the GoPro repair the file (SOS repair)</h2>
+      <p>Put the card back in the camera with a charged battery and switch it on. Some models repair the file by themselves. Others show a repair message or an SOS icon and wait for you to press a button. If the repair runs for a long time, connect USB power and let it finish. Do not format the card to get out of it.</p>
       <p>For example, the <a href="https://static.gopro.com/content/dam/help/hero5-session/manuals/HERO5Session_UM_ENG_REVD_WEB.pdf">GoPro HERO5 Session manual</a> describes a file-repair message. That does not mean every GoPro uses the same button sequence or can repair every damaged file. Copy any repaired output and check it before reusing the card.</p>
       <h2>3. If the MP4 exists but still will not play</h2>
-      <p>Try the copy in another player first. A codec compatibility problem is different from a broken recording. If the video remains unreadable, a short healthy recording from the same camera can provide a reference for a repair tool.</p>
+      <p>Open the copy in VLC first. If VLC plays it, the file is healthy and Windows only needs the HEVC codec. See <a href="/guides/error-0xc00d36c4#0xc00d5212">error 0xc00d5212</a>. If VLC fails too, a repair tool can rebuild the index with a short healthy recording from the same camera.</p>
       <ul>
         <li>Match the camera, codec, resolution, frame rate, and audio settings. The frame rate matters most: with the wrong one, the video would play at the wrong speed.</li>
         <li>Use an existing healthy clip where possible. If you need to record one, use a separate card after preserving the damaged recording.</li>
@@ -203,24 +219,52 @@
       <h2>How a GoPro stores its video, and why that matters for repair</h2>
       <p>A GoPro does not store only picture and sound. Between the frames it also writes GPS and motion sensor data, and it puts a small 16-byte label in front of each item with its type and length. A tool that expects only video and sound loses its place. A tool that reads the labels knows exactly where every frame starts. StreamSalvage does this, and the free tool <a href="/guides/untrunc-alternative">untrunc</a> also lists GoPro support.</p>
       <p>We checked this on GoPro's own sample files from the Hero5, Hero6, Hero7, Hero8, Karma, Fusion and Max. After removing the index, StreamSalvage rebuilt all of them with every video and sound packet identical to the original. These were healthy files that we broke on purpose, and all were H.264. We have not been able to test a file from a real GoPro crash, an HEVC file, or a newer model.</p>
-      <h2>4. If the video is missing or empty</h2>
+      <h2>If the video is missing or empty</h2>
       <p>Check other copies, previous imports, and backups. If the original file cannot be found, card recovery must come before container repair. Save recovered files to a different drive. StreamSalvage repairs existing files; it is not an SD-card undelete tool.</p>
       <h2>How much footage can come back?</h2>
       <p>There is no fixed number of seconds a repair will recover. Data still in memory when power failed may never have reached the card. Damage or overwritten sectors can also remove material. Keep any playable chapters even if the final chapter cannot be repaired.</p>
-      <p>For future recordings, check battery condition, leave storage headroom, and follow your model's power and card guidance. For other GoPro errors, use the <a href="/guides/repair-corrupted-gopro-video">general GoPro repair guide</a>.</p>
+      <h2>What if every video on the card is corrupted?</h2>
+      <p>Then the card is the more likely cause. Copy what you can, and test the camera with a new card from a trusted seller. This also applies to action cameras from other brands. They can lose the index in the same way, but we have not tested their files.</p>
+      <h2>How to avoid it next time</h2>
+      <ul>
+        <li>Start with a charged battery, and stop recording before you switch the camera off.</li>
+        <li>Never take out the card or battery while the camera is still saving.</li>
+        <li>Use a card that GoPro recommends for your model, and format it in the camera after you have copied your videos.</li>
+      </ul>
       <h2>Frequently asked questions</h2>
       <div class="faq-list">
-        <details><summary>Does a GoPro delete footage when the battery dies?</summary><p>Power loss can leave an unfinished or damaged recording. Completed files may still be available, but recovery depends on what reached the card and whether it remains readable. Check the card and backups before assuming the footage is gone.</p></details>
-        <details><summary>How do I recover GoPro footage after the battery died mid-recording?</summary><p>Stop recording on the card and copy it to a computer. Put the card back in the GoPro with a charged battery and let it repair the file. If the MP4 still will not play, rebuild it on a PC with a healthy clip from the same camera and settings. Missing files need card recovery first.</p></details>
-        <details><summary>Can I repair a 0-byte GoPro video?</summary><p>A 0-byte file contains no video data for an MP4 repair tool to rebuild. Look for another copy, completed chapters, or recoverable data on the original card. Save any recovered files to another drive.</p></details>
-        <details><summary>Why is the end of a recovered GoPro video missing?</summary><p>Some frames may not have been written before the camera lost power, or part of the file may be damaged. A repair tool cannot recreate footage that is absent. The amount of missing material varies.</p></details>
+        <details>
+          <summary>Does a GoPro delete footage when the battery dies?</summary>
+          <p>Power loss can leave an unfinished or damaged recording. Completed files may still be available, but recovery depends on what reached the card and whether it remains readable. Check the card and backups before assuming the footage is gone.</p>
+        </details>
+        <details>
+          <summary>How do I recover GoPro footage after the battery died mid-recording?</summary>
+          <p>Stop recording on the card and copy it to a computer. Put the card back in the GoPro with a charged battery and let it repair the file. If the MP4 still will not play, rebuild it on a PC with a healthy clip from the same camera and settings. Missing files need card recovery first.</p>
+        </details>
+        <details>
+          <summary>What if the GoPro's own repair does not work?</summary>
+          <p>Copy the broken MP4 to a PC, together with a healthy clip that has the same resolution, frame rate and codec. A repair tool that understands GoPro files can then rebuild the missing index.</p>
+        </details>
+        <details>
+          <summary>Why won't my GoPro video play on my computer?</summary>
+          <p>Open it in VLC. If it plays there, the file is fine and Windows is missing the HEVC codec. If VLC cannot play it either, the recording is probably unfinished and needs a repair.</p>
+        </details>
+        <details>
+          <summary>Can I repair a 0-byte GoPro video?</summary>
+          <p>A 0-byte file contains no video data for an MP4 repair tool to rebuild. Look for another copy, completed chapters, or recoverable data on the original card. Save any recovered files to another drive.</p>
+        </details>
+        <details>
+          <summary>Why is the end of a recovered GoPro video missing?</summary>
+          <p>Some frames may not have been written before the camera lost power, or part of the file may be damaged. A repair tool cannot recreate footage that is absent. The amount of missing material varies.</p>
+        </details>
       </div>
 
       <div class="related">
         <h3>Related guides</h3>
-        <a href="/guides/repair-corrupted-gopro-video">GoPro video corrupted? Full repair guide →</a>
         <a href="/guides/repair-mp4-with-reference-file">Repair an MP4 with a reference file →</a>
-        <a href="/guides/camera-died-while-recording">Camera died while recording (Sony, Canon, Panasonic) →</a>
+        <a href="/guides/repair-corrupted-drone-video">Drone video corrupted after a crash →</a>
+        <a href="/guides/camera-died-while-recording">Camera died while recording →</a>
+        <a href="/guides/error-0xc00d36c4">Windows video error codes explained →</a>
       </div>
     </div>
   </main>

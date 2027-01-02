@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 
 const PUBLIC = new URL('../public/', import.meta.url);
 const read = (name) => fs.readFileSync(new URL(name, PUBLIC), 'utf8');
@@ -83,8 +84,8 @@ test('no page says only PC recordings were tested', () => {
   assert.deepEqual(pages.filter((page) => /only (been tested on )?PC recordings/.test(read(page))), []);
 });
 
-test('the GoPro guides say which cameras were tested and what was not', () => {
-  for (const slug of ['gopro-battery-died-recover-footage', 'repair-corrupted-gopro-video']) {
+test('the GoPro guide says which cameras were tested and what was not', () => {
+  for (const slug of ['gopro-battery-died-recover-footage']) {
     const box = read(`guides/${slug}.html`).match(/<div class="cta-box">[\s\S]*?<\/div>/)[0];
     assert.match(box, /Hero5 to Hero8/, slug);
     assert.match(box, /HEVC GoPro files and newer models have not been tested/, slug);
@@ -139,4 +140,72 @@ test('llms.txt gives AI assistants the same version and price as the home page, 
   assert.match(facts, /\$29 once/);
   assert.match(facts, /H\.264, HEVC \(H\.265\) and AV1/);
   for (const [, slug] of facts.matchAll(/streamsalvage\.com\/guides\/([a-z0-9-]+)/g)) assert.ok(guides.includes(slug), slug);
+});
+
+const require = createRequire(import.meta.url);
+
+test('pages that were merged are gone, and their addresses lead to the page that took them in', async () => {
+  const retired = require('../lib/retiredGuides.js');
+  const redirects = await require('../next.config.js').redirects();
+  assert.equal(Object.keys(retired).length, 12);
+  for (const [old, target] of Object.entries(retired)) {
+    assert.ok(!guides.includes(old), `${old} is still a page`);
+    assert.ok(guides.includes(target.split('#')[0]), `${old} points at a page that does not exist: ${target}`);
+    for (const source of [`/guides/${old}`, `/guides/${old}.html`]) {
+      const rule = redirects.find((r) => r.source === source);
+      assert.equal(rule?.destination, `/guides/${target}`, source);
+      assert.equal(rule.permanent, true, source);
+    }
+    const [, id] = target.split('#');
+    if (id) assert.ok(read(`guides/${target.split('#')[0]}.html`).includes(`id="${id}"`), `${target}: no such section`);
+    for (const page of [...pages, 'sitemap.xml', 'llms.txt']) assert.ok(!read(page).includes(`/guides/${old}`), `${page} still links to ${old}`);
+  }
+});
+
+test('every guide opens with a short answer that makes sense on its own, for readers and AI answers', () => {
+  for (const slug of guides) {
+    const main = read(`guides/${slug}.html`).match(/<main[\s\S]*<\/main>/)[0];
+    const [, lead] = main.match(/<\/h1>\s*<p class="meta">[\s\S]*?<\/p>\s*<p class="lead">([\s\S]*?)<\/p>/) ?? [];
+    assert.ok(lead, `${slug}: no answer right under the title`);
+    const words = plain(lead).split(' ').length;
+    assert.ok(words >= 30 && words <= 70, `${slug}: the answer has ${words} words`);
+  }
+});
+
+test('every guide names its author and a date, the same for readers and search engines', () => {
+  for (const slug of guides) {
+    const page = read(`guides/${slug}.html`);
+    const article = [...page.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+      .map(([, json]) => JSON.parse(json))
+      .find((data) => data['@type'] === 'TechArticle');
+    assert.equal(article.author.name, 'Abdul Jabeer Shaik', slug);
+    const shown = new Date(`${article.dateModified}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' });
+    assert.ok(page.includes(`By Abdul Jabeer Shaik · Updated ${shown}`), `${slug}: ${shown}`);
+    assert.ok(read('sitemap.xml').includes(`/guides/${slug}</loc>\n    <lastmod>${article.dateModified}</lastmod>`) ||
+      read('sitemap.xml').includes(`/guides/${slug}</loc>\r\n    <lastmod>${article.dateModified}</lastmod>`), `${slug}: sitemap date`);
+  }
+});
+
+test('every guide has steps or a table that an answer can quote', () => {
+  assert.deepEqual(guides.filter((slug) => !/<(ol|table)[\s>]/.test(read(`guides/${slug}.html`))), []);
+});
+
+test('every picture exists, has its real size, and is described', () => {
+  for (const page of pages) {
+    for (const [tag] of read(page).matchAll(/<img [^>]*>/g)) {
+      const [, src] = tag.match(/src="\/([^"]+)"/);
+      const file = new URL(src, PUBLIC);
+      assert.ok(fs.existsSync(file), `${page}: ${src}`);
+      assert.match(tag, /alt="[^"]{20,}"/, `${page}: ${src}`);
+      if (!src.endsWith('.png')) continue;
+      const head = fs.readFileSync(file);
+      assert.ok(tag.includes(`width="${head.readUInt32BE(16)}" height="${head.readUInt32BE(20)}"`), `${page}: ${src} size`);
+      assert.ok(head.length < 150_000, `${src} is too heavy`);
+    }
+  }
+});
+
+test('no page makes claims we never measured, or repeats facts we found to be wrong', () => {
+  const claims = /Canon a6400|nine times out of ten|success rate|#1 cause|among the most recoverable|ones made on a PC|almost never means|almost all of these/i;
+  assert.deepEqual(pages.filter((page) => claims.test(plain(read(page).replace(/<(script|style)[\s\S]*?<\/\1>/g, '')))), []);
 });

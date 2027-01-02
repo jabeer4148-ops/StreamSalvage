@@ -38,7 +38,7 @@
     "url": "https://www.streamsalvage.com"
   },
   "datePublished": "2026-07-08",
-  "dateModified": "2027-01-01",
+  "dateModified": "2027-01-02",
   "mainEntityOfPage": "https://www.streamsalvage.com/guides/ffmpeg-invalid-data-found"
 }
   </script>
@@ -153,6 +153,10 @@
     footer p { margin: 0 0 8px; }
     .footer-links { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 8px; }
     .footer-links a { color: var(--neutral-900); }
+    figure { margin: 20px 0; }
+    figure img { display: block; width: 100%; height: auto; border: 1px solid var(--neutral-200); border-radius: 8px; }
+    figcaption { margin-top: 6px; font-size: 0.86rem; color: var(--neutral-500); }
+    pre code { background: none; color: inherit; padding: 0; }
   </style>
 </head>
 <body>
@@ -171,26 +175,36 @@
 
       <p class="eyebrow">Video recovery guide</p>
       <h1>"Invalid data found when processing input": 4 ways to fix it in FFmpeg</h1>
-      <p class="meta">By Abdul Jabeer Shaik · Updated January 1, 2027</p>
-      <p class="lead"><code>Invalid data found when processing input</code> means FFmpeg could not read the input as expected. The message alone does not prove an MP4 is missing its moov atom. Read the preceding error lines, check the file you supplied, and keep the original before trying a repair.</p>
-      <h2>1. Confirm the input is the video you intended</h2>
+      <p class="meta">By Abdul Jabeer Shaik · Updated January 2, 2027</p>
+      <p class="lead"><code>Invalid data found when processing input</code> means FFmpeg could not read the file you gave it. The line just before it usually shows why. “Moov atom not found” means the recording was never finished. “Misdetection possible” means the file is probably empty or not a video. Keep the original file before you try any repair.</p>
+      <h2>1. Check that the file really is your video</h2>
       <ul>
         <li>Check the path and file size. A 0-byte file contains no media to remux.</li>
         <li>For a downloaded file, confirm the transfer finished and you did not save an HTML error page with a video extension.</li>
         <li>If another copy plays, transfer it again. Renaming a file extension does not convert its contents.</li>
         <li>For a remote URL, try a complete local copy you are authorized to download. An expired link or server response can also cause an input error.</li>
       </ul>
-      <h2>2. Use ffprobe to inspect the recording</h2>
-      <pre><code>ffprobe -v error -show_format -show_streams "broken.mp4"</code></pre>
-      <p>If this lists audio or video streams, the container is at least partly readable. If it reports <code>moov atom not found</code>, see the <a href="/guides/moov-atom-not-found">missing-moov guide</a>. If you only see a general invalid-data error, check the earlier messages and the source file instead of assuming one specific cause.</p>
-      <h2>3. Remux readable video and audio to a new file</h2>
+      <h2>2. Read the line before the error with ffprobe</h2>
+      <pre><code>ffprobe -hide_banner "broken.mp4"</code></pre>
+      <p>If this lists audio or video streams, FFmpeg can read at least part of the file. Go to step 3.</p>
+      <p>The line before the error tells you more. We ran <code>ffprobe</code> on files that we broke in different ways:</p>
+      <table aria-label="What ffprobe says about broken files">
+        <tr><th>File</th><th>What ffprobe said</th></tr>
+        <tr><td>A recording cut off in the middle</td><td><code>moov atom not found</code></td></tr>
+        <tr><td>A download that stopped early</td><td><code>moov atom not found</code></td></tr>
+        <tr><td>An empty file, a file full of zeros, or a web page saved as .mp4</td><td><code>detected only with low score of 1, misdetection possible!</code> and then <code>moov atom not found</code></td></tr>
+        <tr><td>An AVI renamed to .mp4</td><td>No error. It was listed as <code>avi</code></td></tr>
+      </table>
+      <p>If you see “misdetection possible”, the file probably does not contain an MP4 recording at all, and a repair tool cannot help. Find another copy or download it again.</p>
+      <p>For a recording that was cut off, continue with the <a href="/guides/moov-atom-not-found">“moov atom not found” guide</a>. Some programs show this error as the number <code>-1094995529</code>. It has the same meaning.</p>
+      <h2>3. Copy the readable streams to a new file</h2>
       <pre><code>ffmpeg -n -i "broken.mp4" -map 0:v? -map 0:a? -c copy "recovered.mp4"</code></pre>
       <p>This selects available video and audio streams and copies them without re-encoding. The <code>-n</code> option refuses to overwrite an existing output. MP4 must support the source codecs; if the output reports a codec or container error, that is a separate compatibility problem.</p>
       <p>Stream copying requires readable input packets. It does not reconstruct an absent index. Check every audio track and the recovered duration afterward. See the <a href="https://www.ffmpeg.org/ffmpeg.html">official FFmpeg documentation</a> for stream selection and stream copying.</p>
-      <h2>Why ignore_err and faststart are not universal repairs</h2>
+      <h2>Do ignore_err and faststart repair a video?</h2>
       <p>The decoder option <code>-err_detect ignore_err</code> can continue past some decoding errors. A stream copy using <code>-c copy</code> does not decode and re-encode the video, so adding the flag is not a general way to repair damaged frames or missing container metadata.</p>
       <p><code>-movflags +faststart</code> moves existing MP4 metadata for playback convenience after a successful remux. It cannot create missing source metadata. See <a href="https://www.ffmpeg.org/ffmpeg-all.html">FFmpeg's option reference</a> for the documented limits of error-handling flags.</p>
-      <h2>4. Try a reference only when it fits the failure</h2>
+      <h2>4. Rebuild a missing index with a reference clip</h2>
       <p>For a standard MP4 interrupted while recording, surviving media may be recoverable with a compatible reference clip. Match the recorder, codec, resolution, frame rate, and audio settings. A reference-based tool can attempt reconstruction, but it cannot recreate media that was never written.</p>
       <p>Read <a href="/guides/repair-mp4-with-reference-file">how reference-file repair works</a> or the <a href="/guides/untrunc-alternative">untrunc guide</a>. For an OBS crash, follow the <a href="/guides/fix-corrupted-obs-recording">OBS recording recovery steps</a>.</p>
       <div class="cta-box"><h3>Try a guided MP4 repair on Windows</h3><p>StreamSalvage offers local repair attempts and a free preview. Export costs $29 once if you choose to buy. Keep your original, provide a matching reference where available, and inspect the result before purchasing.</p><p class="supports">Rebuilding a missing index works with H.264, HEVC (H.265) and AV1 video and AAC sound. Uncompressed (PCM) sound works with H.264 and HEVC. Opus and ALAC sound are not supported yet.</p><a class="cta" href="/#download">Try StreamSalvage on Windows</a></div>
@@ -204,10 +218,9 @@
 
       <div class="related">
         <h3>Related guides</h3>
+        <a href="/guides/moov-atom-not-found">"Moov atom not found": what it means →</a>
         <a href="/guides/repair-mp4-with-reference-file">Repair an MP4 with a reference file →</a>
         <a href="/guides/untrunc-alternative">untrunc: how to use it on Windows →</a>
-        <a href="/guides/fix-corrupted-obs-recording">How to fix a corrupted OBS recording →</a>
-        <a href="/guides/extract-audio-from-corrupt-mp4">Extract the audio from a corrupt MP4 →</a>
         <a href="/guides/obs-recording-remuxed-file-may-be-incomplete">OBS says “Recording remuxed, but the file may be incomplete” →</a>
       </div>
     </div>

@@ -21,14 +21,22 @@
 
 ## Guides
 
-- [Fix a corrupted OBS recording](https://www.streamsalvage.com/guides/fix-corrupted-obs-recording): steps and crash test results
-- [Recording remuxed, but the file may be incomplete](https://www.streamsalvage.com/guides/obs-recording-remuxed-file-may-be-incomplete)
-- [Phone died while recording a video](https://www.streamsalvage.com/guides/fix-corrupted-phone-video)
-- [GoPro battery died while recording](https://www.streamsalvage.com/guides/gopro-battery-died-recover-footage)
-- [Moov atom not found](https://www.streamsalvage.com/guides/moov-atom-not-found)
-- [Invalid data found when processing input](https://www.streamsalvage.com/guides/ffmpeg-invalid-data-found)
-- [How to choose a reference file](https://www.streamsalvage.com/guides/repair-mp4-with-reference-file)
-- [untrunc, the free open-source tool, compared](https://www.streamsalvage.com/guides/untrunc-alternative)
+- [How to fix a corrupted OBS recording](https://www.streamsalvage.com/guides/fix-corrupted-obs-recording): OBS crashed and the MP4 will not play. Steps, a demo video and our crash test.
+- ["Recording remuxed, but the file may be incomplete"](https://www.streamsalvage.com/guides/obs-recording-remuxed-file-may-be-incomplete): What triggers this OBS warning, and how to check your files.
+- [How to fix a corrupted screen recording](https://www.streamsalvage.com/guides/screen-recording-corrupted): The 4 GB limit, crashed recorder apps, and how to repair the file.
+- [OBS recording formats compared](https://www.streamsalvage.com/guides/obs-record-mkv-vs-mp4): MKV, standard MP4, fragmented MP4 and Hybrid MP4, and what happens to each in a crash.
+- [Phone died while recording a video](https://www.streamsalvage.com/guides/fix-corrupted-phone-video): Is the video saved? Where to look on iPhone and Android, and what can be repaired.
+- [GoPro battery died while recording](https://www.streamsalvage.com/guides/gopro-battery-died-recover-footage): The camera's own repair, rebuilding the file on a PC, and which models we tested.
+- [Drone video corrupted after a crash](https://www.streamsalvage.com/guides/repair-corrupted-drone-video): How to recover the last flight, with our test on a real crashed DJI recording.
+- [Dashcam video corrupted](https://www.streamsalvage.com/guides/repair-corrupted-dashcam-video): Save the clip of an accident, and keep the original safe as evidence.
+- [Camera died while recording](https://www.streamsalvage.com/guides/camera-died-while-recording): Sony, Canon and Panasonic, including .MDT and .DAT files.
+- [Windows video errors](https://www.streamsalvage.com/guides/error-0xc00d36c4): 0xc00d36c4, 0xc00d5212, 0xc10100be and 0xc00d36e5: what they mean and how to fix them.
+- ["Moov atom not found"](https://www.streamsalvage.com/guides/moov-atom-not-found): Why the index is missing, and how to rebuild it.
+- [FFmpeg: "Invalid data found when processing input"](https://www.streamsalvage.com/guides/ffmpeg-invalid-data-found): What the line before the error tells you, and four fixes.
+- [How to repair a corrupted MP4 file](https://www.streamsalvage.com/guides/repair-corrupted-mp4): Start here. Free checks first, then the repair, all on your own PC.
+- [Repair an MP4 with a reference file](https://www.streamsalvage.com/guides/repair-mp4-with-reference-file): What a reference clip is, and how to choose or record one.
+- [How to use untrunc on Windows](https://www.streamsalvage.com/guides/untrunc-alternative): The free, open-source repair tool, step by step.
+- [MP4 repair tools compared](https://www.streamsalvage.com/guides/mp4-repair-tools-compared): untrunc, StreamSalvage, Stellar Repair for Video and Wondershare Repairit.
 - [All guides](https://www.streamsalvage.com/guides)
 
 ## Video

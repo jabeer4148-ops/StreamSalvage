@@ -552,6 +552,10 @@
     .demo-video:focus-visible { outline: 3px solid rgba(29, 158, 117, 0.5); outline-offset: 3px; }
     .demo { margin-top: 24px; }
     .demo-note { margin-top: 10px; color: var(--neutral-500); font-size: 0.88rem; }
+    .facts th { width: 30%; }
+    .app-shot { margin: 24px 0; }
+    .app-shot img { display: block; width: 100%; max-width: 560px; height: auto; border: 1px solid var(--neutral-200); border-radius: 8px; }
+    .app-shot figcaption { margin-top: 8px; font-size: 0.9rem; color: var(--neutral-500); }
   </style>
 </head>
 <body>
@@ -586,7 +590,7 @@
         <div class="problem-grid">
           <article class="problem">
             <h3>OBS crashed and ruined your recording</h3>
-            <p>You did the work, hit stop too late, and got an MP4 that refuses to open. StreamSalvage is built for that exact kind of interrupted file.</p>
+            <p>You did the work, OBS or your PC crashed, and now the MP4 refuses to open. StreamSalvage is built for that exact kind of interrupted file.</p>
           </article>
           <article class="problem">
             <h3>VLC didn't fix it</h3>
@@ -635,17 +639,24 @@
     <section aria-labelledby="different-title">
       <div class="wrap">
         <div class="section-head">
-          <h2 id="different-title">What makes it different</h2>
+          <h2 id="different-title">What is StreamSalvage?</h2>
         </div>
-        <table aria-label="StreamSalvage repair features">
-          <thead><tr><th scope="col">Feature</th><th scope="col">StreamSalvage</th></tr></thead>
+        <p>StreamSalvage is a Windows app that repairs MP4 and MOV recordings cut off by a crash or power loss. It rebuilds the missing index with the help of a short healthy clip from the same recorder. It works on your own PC, and you see a free preview before you pay.</p>
+        <table class="facts" aria-label="StreamSalvage facts">
           <tbody>
-            <tr><td>Repair workflow</td><td>Guided drag and drop</td></tr>
-            <tr><td>Video processing</td><td>Local on your Windows PC</td></tr>
-            <tr><td>Preview</td><td>Free before purchase</td></tr>
-            <tr><td>Export price</td><td>$29 one-time</td></tr>
+            <tr><th scope="row">Runs on</th><td>Windows, version 1.0.4</td></tr>
+            <tr><th scope="row">Price</th><td>$29 once, no subscription. Full refund if it does not work.</td></tr>
+            <tr><th scope="row">Free preview</th><td>The first 30 seconds of the repaired video</td></tr>
+            <tr><th scope="row">Video</th><td>H.264, HEVC (H.265) and AV1, in MP4 or MOV files</td></tr>
+            <tr><th scope="row">Sound</th><td>AAC, or uncompressed (PCM) with H.264 and HEVC</td></tr>
+            <tr><th scope="row">Privacy</th><td>Your video is never uploaded</td></tr>
           </tbody>
         </table>
+        <figure class="app-shot">
+          <img src="/guides/img/app-preview.png" width="890" height="835" loading="lazy" alt="StreamSalvage showing Repair successful, with a free preview of the first 30 seconds and a $29 button to save the full video">
+          <figcaption>The app after repairing a real crashed OBS recording.</figcaption>
+        </figure>
+        <p>Want to compare first? See <a href="/guides/mp4-repair-tools-compared">MP4 repair tools compared</a>, including the free tool untrunc.</p>
       </div>
     </section>
 
@@ -677,40 +688,29 @@
         <ul>
           <li><a href="/guides/fix-corrupted-obs-recording">OBS crashed and the MP4 will not play</a></li>
           <li><a href="/guides/obs-recording-remuxed-file-may-be-incomplete">OBS says the remuxed file may be incomplete</a></li>
-          <li><a href="/guides/repair-mp4-after-pc-crash">PC crashed or lost power while recording</a></li>
-          <li><a href="/guides/screen-recording-corrupted">Screen recording corrupted?</a></li>
-          <li><a href="/guides/obs-record-mkv-vs-mp4">Choose MKV or Hybrid MP4 for future OBS recordings</a></li>
+          <li><a href="/guides/screen-recording-corrupted">Screen recording corrupted or stopped at 4 GB</a></li>
+          <li><a href="/guides/obs-record-mkv-vs-mp4">Choose a safer OBS recording format</a></li>
         </ul>
         <h3 class="guide-group">Cameras, phones and drones</h3>
         <ul>
-          <li><a href="/guides/gopro-battery-died-recover-footage">GoPro battery died and the last video will not open</a></li>
-          <li><a href="/guides/repair-corrupted-gopro-video">GoPro video corrupted</a></li>
           <li><a href="/guides/fix-corrupted-phone-video">Phone died while recording a video</a></li>
-          <li><a href="/guides/camera-died-while-recording">Camera died while recording (Sony, Canon, Panasonic)</a></li>
-          <li><a href="/guides/repair-corrupted-drone-video">Drone video corrupted after a crash?</a></li>
+          <li><a href="/guides/gopro-battery-died-recover-footage">GoPro battery died, or a GoPro video is corrupted</a></li>
+          <li><a href="/guides/repair-corrupted-drone-video">Drone video corrupted after a crash</a></li>
           <li><a href="/guides/repair-corrupted-dashcam-video">Dashcam video corrupted</a></li>
-          <li><a href="/guides/canon-dat-file-recovery">Canon left a .DAT file instead of a video</a></li>
-          <li><a href="/guides/mdt-file-recovery">Camera left an .MDT file after losing power</a></li>
+          <li><a href="/guides/camera-died-while-recording">Camera died while recording, or left an .MDT or .DAT file</a></li>
         </ul>
         <h3 class="guide-group">Error messages</h3>
         <ul>
-          <li><a href="/guides/moov-atom-not-found">Fix a “moov atom not found” error</a></li>
-          <li><a href="/guides/ffmpeg-invalid-data-found">FFmpeg reports invalid data when opening a recording</a></li>
-          <li><a href="/guides/error-0xc00d36c4">Windows error 0xc00d36c4</a></li>
-          <li><a href="/guides/error-0xc00d5212">Windows error 0xc00d5212 (missing codec)</a></li>
-          <li><a href="/guides/error-0xc10100be">Windows error 0xc10100be (file isn’t playable)</a></li>
-          <li><a href="/guides/error-0xc00d36e5">Windows error 0xc00d36e5 (item is unplayable)</a></li>
+          <li><a href="/guides/error-0xc00d36c4">Windows video errors: 0xc00d36c4, 0xc00d5212, 0xc10100be, 0xc00d36e5</a></li>
+          <li><a href="/guides/moov-atom-not-found">“Moov atom not found”</a></li>
+          <li><a href="/guides/ffmpeg-invalid-data-found">FFmpeg: “Invalid data found when processing input”</a></li>
         </ul>
         <h3 class="guide-group">Repair methods and tools</h3>
         <ul>
-          <li><a href="/guides/repair-corrupted-mp4">How to repair a corrupted MP4</a></li>
-          <li><a href="/guides/how-to-uncorrupt-a-mp4">How to uncorrupt an MP4, step by step</a></li>
-          <li><a href="/guides/repair-mp4-with-reference-file">Choose a matching reference file for MP4 repair</a></li>
-          <li><a href="/guides/repair-mp4-without-uploading">Repair an MP4 without uploading it</a></li>
-          <li><a href="/guides/extract-audio-from-corrupt-mp4">Save the audio from a corrupt MP4</a></li>
-          <li><a href="/guides/untrunc-alternative">Compare untrunc with a guided repair app</a></li>
-          <li><a href="/guides/streamsalvage-vs-wondershare-repairit">StreamSalvage or Wondershare Repairit</a></li>
-          <li><a href="/guides/streamsalvage-vs-stellar-repair-for-video">StreamSalvage or Stellar Repair for Video</a></li>
+          <li><a href="/guides/repair-corrupted-mp4">How to repair a corrupted MP4, free steps first</a></li>
+          <li><a href="/guides/repair-mp4-with-reference-file">Choose a reference file for the repair</a></li>
+          <li><a href="/guides/untrunc-alternative">How to use untrunc, the free repair tool</a></li>
+          <li><a href="/guides/mp4-repair-tools-compared">Compare untrunc, StreamSalvage, Stellar and Repairit</a></li>
         </ul>
         <p><a href="/guides">Browse all video repair guides</a></p>
       </div>

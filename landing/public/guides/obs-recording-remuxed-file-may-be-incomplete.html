@@ -38,7 +38,7 @@
     "url": "https://www.streamsalvage.com"
   },
   "datePublished": "2026-12-24",
-  "dateModified": "2027-01-01",
+  "dateModified": "2027-01-02",
   "mainEntityOfPage": "https://www.streamsalvage.com/guides/obs-recording-remuxed-file-may-be-incomplete"
 }
   </script>
@@ -177,11 +177,11 @@
 
       <p class="eyebrow">OBS recovery guide</p>
       <h1>OBS says “Recording remuxed, but the file may be incomplete”</h1>
-      <p class="meta">Last updated December 24, 2026 · ~3 min read</p>
+      <p class="meta">By Abdul Jabeer Shaik · Updated January 2, 2027</p>
 
       <p class="lead">Your original recording has not been changed. This message means OBS ran into an error while making the remuxed copy, so the copy may be missing footage, often from the end. Keep the original, check how much of the copy is there, then fix whatever stopped the remux.</p>
 
-      <h2>What to do now</h2>
+      <h2>What should you do now?</h2>
       <ol>
         <li><strong>Keep the original file.</strong> Don't delete or rename it until you have a complete copy.</li>
         <li><strong>Compare the two files.</strong> Check that they have the same duration, then watch the last minute of the copy and listen to each audio track. If everything is there, the copy may be fine to use.</li>
@@ -189,7 +189,7 @@
         <li><strong>Remux again to a different drive.</strong> In OBS, choose File → Remux Recordings and pick a new target file.</li>
       </ol>
 
-      <h2>What causes the warning</h2>
+      <h2>What causes this OBS warning?</h2>
       <p>OBS shows this message when a remux ends early instead of reaching the end of the recording. In <a href="https://github.com/obsproject/obs-studio/blob/master/libobs/media-io/media-remux.c">OBS's remux code</a>, that happens in two main ways, and stopping the remux yourself counts too.</p>
       <table aria-label="Causes of the OBS remux warning">
         <thead><tr><th scope="col">What went wrong</th><th scope="col">What to check</th></tr></thead>
@@ -238,7 +238,7 @@
       <div class="related">
         <h3>Related guides</h3>
         <a href="/guides/fix-corrupted-obs-recording">How to fix a corrupted OBS recording →</a>
-        <a href="/guides/obs-record-mkv-vs-mp4">OBS MKV vs MP4 vs Hybrid MP4 →</a>
+        <a href="/guides/obs-record-mkv-vs-mp4">OBS recording formats compared →</a>
         <a href="/guides/ffmpeg-invalid-data-found">FFmpeg: invalid data found when processing input →</a>
       </div>
     </div>

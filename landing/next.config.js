@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const retiredGuides = require('./lib/retiredGuides');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -21,6 +22,12 @@ const nextConfig = {
         destination: `/guides/${file.slice(0, -5)}`,
         permanent: true,
       })),
+      ...Object.entries(retiredGuides).flatMap(([slug, target]) =>
+        [`/guides/${slug}`, `/guides/${slug}.html`].map((source) => ({
+          source,
+          destination: `/guides/${target}`,
+          permanent: true,
+        }))),
     ];
   },
   async headers() {

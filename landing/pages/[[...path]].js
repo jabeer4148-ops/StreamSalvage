@@ -5,7 +5,7 @@ import { injectTrackingScript } from '../lib/stats.js';
 // CONTENT_VERSION: bump this whenever files in public/ change, so Vercel's
 // build cache re-traces the public/ directory into the serverless bundle.
 // Stale traces caused new guide pages to 404 in production (2026-07-08).
-export const CONTENT_VERSION = '2027-01-01-guide-links';
+export const CONTENT_VERSION = '2027-01-02-merged-guides';
 
 const PUBLIC_DIR = path.join(process.cwd(), 'public');
 
